@@ -3,6 +3,17 @@ export const BASE_MARKER = '||||||| last update'
 export const SEP_MARKER = '======='
 export const AFTER_MARKER = '>>>>>>> after updating'
 
+export const stripTrailingComma = (line: string): string =>
+  line.replace(/,\s*$/, '')
+
+// Whether the enclosing object/array ends right after the block, in which
+// case the block's last line must not end with a comma.
+export function endsEnclosure(nextLine: string | undefined): boolean {
+  if (nextLine === undefined) return true
+  const trimmed = nextLine.trim()
+  return trimmed.startsWith('}') || trimmed.startsWith(']')
+}
+
 interface TakeResult {
   taken: string[]
   nextIndex: number

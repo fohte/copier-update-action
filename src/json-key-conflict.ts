@@ -4,8 +4,10 @@ import {
   AFTER_MARKER,
   BASE_MARKER,
   BEFORE_MARKER,
+  endsEnclosure,
   forEachConflictBlock,
   SEP_MARKER,
+  stripTrailingComma,
 } from '#conflict-block'
 
 // Parses a single conflict-block line, already comma-stripped by the caller
@@ -116,18 +118,8 @@ function resolveKey(
   return { kind: 'conflict' }
 }
 
-// Kept lines always get their comma forced on push (see the 'keep' branch
-// below); a kept line ending the block gets its comma corrected against what
-// follows the block in the file, stripped if the block is immediately
-// followed by an object/array close.
-function endsEnclosure(nextLine: string | undefined): boolean {
-  if (nextLine === undefined) return true
-  const trimmed = nextLine.trim()
-  return trimmed.startsWith('}') || trimmed.startsWith(']')
-}
-
 function withTrailingComma(line: string, want: boolean): string {
-  const stripped = line.replace(/,\s*$/, '')
+  const stripped = stripTrailingComma(line)
   return want ? `${stripped},` : stripped
 }
 
