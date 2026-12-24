@@ -27,8 +27,8 @@ const maskVersions = (line: string): string =>
     .replace(VERSION_TOKEN_RE, '<version>')
 
 /**
- * Whether two lines differ in nothing but versions and commit hashes, quoting
- * and trailing comments aside.
+ * Whether two lines differ in nothing but versions and commit hashes, ignoring
+ * indentation, trailing commas, quoting, and trailing comments.
  */
 export function sameEntry(a: string, b: string): boolean {
   const comparable = (line: string): string =>

@@ -277,7 +277,7 @@ const cases: Case[] = [
     ),
   },
   {
-    title: 'keeps the repository side of a name in a one-line JSON object',
+    title: 'adopts the newer version into a one-line JSON object',
     file: 'package.json',
     before: ['{', '  "dependencies": {"foo": "3.0.0"},', '  "x": 1', '}'],
     base: [

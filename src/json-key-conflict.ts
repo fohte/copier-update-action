@@ -122,7 +122,8 @@ function resolveKey(
 const withTrailingComma = (line: string): string =>
   `${stripTrailingComma(line)},`
 
-// Whether the line's comma already fits being last: it ended its side with one.
+// Whether the input had a comma on this entry as its side's last line
+// (vacuously true for an absent entry), so that comma is to be preserved.
 const endedItsSide = (entry: LineEntry | undefined, side: string[]): boolean =>
   entry === undefined ||
   (entry.line === side.at(-1) && entry.line.trimEnd().endsWith(','))
@@ -174,8 +175,8 @@ function resolveBlock(
     }
   }
 
-  // Every line got a comma above; the block's last one must lose it when the
-  // enclosing object closes right after.
+  // Drop the comma forced above when the enclosing object closes right after,
+  // unless the input itself had it on the final conflict block.
   if (endsEnclosure(nextLine) && !keepsCommas) stripLastComma(output)
 
   return output
