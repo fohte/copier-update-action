@@ -82,7 +82,7 @@ ${conflict('    "foo": "5.1.0"\n', '    "foo": "5.0.0"\n', '    "bar": "1.2.0"\n
 
     expect(await resolve('package.json', input)).toEqual(`{
   "dependencies": {
-${conflict('    "foo": "5.1.0"\n', '    "foo": "5.0.0"\n', '')}    "bar": "1.2.0"
+${conflict('    "foo": "5.1.0",\n', '    "foo": "5.0.0",\n', '')}    "bar": "1.2.0"
   }
 }
 `)

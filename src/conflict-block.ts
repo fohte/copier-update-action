@@ -14,6 +14,23 @@ export function endsEnclosure(nextLine: string | undefined): boolean {
   return trimmed.startsWith('}') || trimmed.startsWith(']')
 }
 
+// Strips the comma of the last line, on every side when `lines` ends in a
+// conflict block.
+export function stripLastComma(lines: string[]): void {
+  const stripAt = (i: number): void => {
+    const line = lines[i]
+    if (line !== undefined) lines[i] = stripTrailingComma(line)
+  }
+  if (lines.at(-1) !== AFTER_MARKER) {
+    stripAt(lines.length - 1)
+    return
+  }
+  const sideEnds = [BASE_MARKER, SEP_MARKER, AFTER_MARKER]
+  for (let i = lines.lastIndexOf(BEFORE_MARKER); i < lines.length; i++) {
+    if (sideEnds.includes(lines[i] ?? '')) stripAt(i - 1)
+  }
+}
+
 interface TakeResult {
   taken: string[]
   nextIndex: number

@@ -7,6 +7,7 @@ import {
   endsEnclosure,
   forEachConflictBlock,
   SEP_MARKER,
+  stripLastComma,
   stripTrailingComma,
 } from '#conflict-block'
 
@@ -118,10 +119,13 @@ function resolveKey(
   return { kind: 'conflict' }
 }
 
-function withTrailingComma(line: string, want: boolean): string {
-  const stripped = stripTrailingComma(line)
-  return want ? `${stripped},` : stripped
-}
+const withTrailingComma = (line: string): string =>
+  `${stripTrailingComma(line)},`
+
+// Whether the line's comma already fits being last: it ended its side with one.
+const endedItsSide = (entry: LineEntry | undefined, side: string[]): boolean =>
+  entry === undefined ||
+  (entry.line === side.at(-1) && entry.line.trimEnd().endsWith(','))
 
 function resolveBlock(
   before: string[],
@@ -137,6 +141,9 @@ function resolveBlock(
   if (afterMap === null) return null
 
   const output: string[] = []
+  // Whether the output ends with a conflict block whose commas are to be left
+  // as the input had them.
+  let keepsCommas = false
   for (const key of orderedKeys(beforeMap, afterMap)) {
     const beforeEntry = beforeMap.get(key)
     const baseEntry = baseMap.get(key)
@@ -144,23 +151,32 @@ function resolveBlock(
     const resolution = resolveKey(baseEntry, beforeEntry, afterEntry)
 
     if (resolution.kind === 'keep') {
-      output.push(withTrailingComma(resolution.line, true))
+      output.push(withTrailingComma(resolution.line))
+      keepsCommas = false
     } else if (resolution.kind === 'conflict') {
+      keepsCommas =
+        endedItsSide(beforeEntry, before) &&
+        endedItsSide(baseEntry, base) &&
+        endedItsSide(afterEntry, after)
       output.push(BEFORE_MARKER)
-      if (beforeEntry !== undefined) output.push(beforeEntry.line)
+      if (beforeEntry !== undefined) {
+        output.push(withTrailingComma(beforeEntry.line))
+      }
       output.push(BASE_MARKER)
-      if (baseEntry !== undefined) output.push(baseEntry.line)
+      if (baseEntry !== undefined) {
+        output.push(withTrailingComma(baseEntry.line))
+      }
       output.push(SEP_MARKER)
-      if (afterEntry !== undefined) output.push(afterEntry.line)
+      if (afterEntry !== undefined) {
+        output.push(withTrailingComma(afterEntry.line))
+      }
       output.push(AFTER_MARKER)
     }
   }
 
-  const lastIndex = output.length - 1
-  const lastLine = output[lastIndex]
-  if (lastLine !== undefined && lastLine !== AFTER_MARKER) {
-    output[lastIndex] = withTrailingComma(lastLine, !endsEnclosure(nextLine))
-  }
+  // Every line got a comma above; the block's last one must lose it when the
+  // enclosing object closes right after.
+  if (endsEnclosure(nextLine) && !keepsCommas) stripLastComma(output)
 
   return output
 }
