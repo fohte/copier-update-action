@@ -371,6 +371,18 @@ const cases: Case[] = [
     })(),
   },
   {
+    title: 'keeps the rev of a pre-commit hook the repository replaced',
+    file: '.pre-commit-config.yaml',
+    before: ['repos:', '  - repo: https://example.com/bar', '    rev: v1.0.8'],
+    base: ['repos:', '  - repo: https://example.com/foo', '    rev: v3.6.0'],
+    after: ['repos:', '  - repo: https://example.com/foo', '    rev: v3.7.1'],
+    expected: [
+      'repos:',
+      '  - repo: https://example.com/bar',
+      '    rev: v1.0.8',
+    ],
+  },
+  {
     title: 'keeps the image the repository replaced',
     file: 'compose.yaml',
     before: ['services:', '  db:', '    image: example/bar:1.0.0'],

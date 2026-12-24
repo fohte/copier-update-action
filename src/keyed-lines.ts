@@ -95,7 +95,7 @@ function entryOf(
 }
 
 // What each line is an entry of, following TOML table headers, nesting by
-// indentation, and `- name: foo` list items.
+// indentation, and `- name: foo` or `- repo: url` list items.
 function parseLines(lines: string[]): LineEntry[] {
   let table: string | undefined
   const scopes: { indent: number; name: string | undefined }[] = []
@@ -123,7 +123,7 @@ function parseLines(lines: string[]): LineEntry[] {
     const value = stripComment(match?.[2] ?? '')
     const isItem = text.startsWith('- ')
     if (isItem) {
-      const name = key === 'name' ? unquote(value) : undefined
+      const name = key === 'name' || key === 'repo' ? unquote(value) : undefined
       scopes.push({ indent: indent + 1, name })
     }
     if (key === undefined) return NO_ENTRY
