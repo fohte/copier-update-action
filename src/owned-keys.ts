@@ -12,7 +12,12 @@ const TRANSPARENT_KEYS = new Set(['with', 'image'])
 
 const OWNER_RE = /__owner_((?:[0-9a-f]{2})+)/
 // Tables that describe the project itself, not a dependency.
-const PROJECT_TABLES = new Set(['package', 'project', 'tool.poetry'])
+const PROJECT_TABLES = new Set([
+  'package',
+  'project',
+  'tool.poetry',
+  'workspace.package',
+])
 // An unquoted YAML key may contain spaces. A space-separated run before `=` is
 // a command line, not a key.
 export const KEY_PATTERN = String.raw`"[^"]+"|'[^']+'|(?:[\w./@-]+ )*[\w./@-]+(?=\s*:)|[\w./@-]+`

@@ -379,6 +379,35 @@ const cases: Case[] = [
     expected: tomlProject(table, 'real', '0.2.0'),
   })),
   {
+    title:
+      'applies the version bump of a Cargo workspace with a new repository',
+    file: 'Cargo.toml',
+    before: [
+      '[workspace.package]',
+      'version = "0.1.0"',
+      'repository = "https://example.com/real"',
+      'edition = "2021"',
+    ],
+    base: [
+      '[workspace.package]',
+      'version = "0.1.0"',
+      'repository = "https://example.com/tmpl"',
+      'edition = "2021"',
+    ],
+    after: [
+      '[workspace.package]',
+      'version = "0.2.0"',
+      'repository = "https://example.com/tmpl"',
+      'edition = "2021"',
+    ],
+    expected: [
+      '[workspace.package]',
+      'version = "0.2.0"',
+      'repository = "https://example.com/real"',
+      'edition = "2021"',
+    ],
+  },
+  {
     title: 'applies the version bump of a renamed Helm chart',
     file: 'Chart.yaml',
     before: [
