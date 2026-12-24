@@ -1,16 +1,24 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 
 import * as core from '@actions/core'
 import { Result } from 'neverthrow'
 
 import { resolveJsonKeyConflicts } from '#json-key-conflict'
+import { inventsEntries, resolveTemplateBumps } from '#keyed-lines'
+import { mergeSides, readMergeSides, type Sides } from '#merge-sides'
+import { ownKeys, releaseKeys } from '#owned-keys'
 import { resolveVersionConflicts } from '#version-conflict'
 
 // Anchored to a whole line (optionally CRLF) so a source file that merely
 // mentions the marker string (e.g. this constant, a test fixture) isn't
 // mistaken for an unresolved conflict.
 const CONFLICT_MARKER_RE = /^<<<<<<< before updating\r?$/m
+
+const STRUCTURED_FILE_RE = /\.(json[5c]?|toml|ya?ml)$/
+const JSON_FILE_RE = /\.json[5c]?$/
 
 // mergiraf defaults --keep-backup to true, writing a `<file>.orig` copy of
 // the pre-resolution content that is never cleaned up and ends up committed
@@ -59,7 +67,14 @@ function applyResolver(
   return resolved
 }
 
-function resolveFile(filePath: string, mergirafBin: string): void {
+// Runs every stage on `filePath`, whose content is `input`. `sides` are what it
+// was merged from, given for structured files only.
+function runStages(
+  filePath: string,
+  input: string,
+  mergirafBin: string,
+  sides: Sides | undefined,
+): void {
   let exitStatus = 0
   const solveResult = runMergiraf(mergirafBin, filePath)
   if (solveResult.isErr()) {
@@ -103,6 +118,25 @@ function resolveFile(filePath: string, mergirafBin: string): void {
   }
   let content = readResult.value
 
+  if (
+    sides !== undefined &&
+    inventsEntries([sides.before, sides.base, sides.after], content)
+  ) {
+    const restoreResult = writeConflictFile(filePath, input)
+    if (restoreResult.isErr()) {
+      const caught = restoreResult.error
+      const detail = caught instanceof Error ? caught.message : String(caught)
+      core.warning(
+        `failed to restore ${filePath}, check the mergiraf result by hand: ${detail}`,
+      )
+      return
+    }
+    content = input
+    core.info(
+      'discarded the mergiraf result: it gave a name a value found on no side',
+    )
+  }
+
   // JSON key-level merge runs first so it can isolate a single genuinely
   // conflicting key (e.g. a version string) away from keys that only one
   // side touched; the version-conflict pass below then has a clean
@@ -114,6 +148,20 @@ function resolveFile(filePath: string, mergirafBin: string): void {
       content,
       resolveJsonKeyConflicts,
       'a package.json-style key conflict via key-level merge',
+    )
+  }
+
+  if (sides !== undefined && CONFLICT_MARKER_RE.test(content)) {
+    content = applyResolver(
+      filePath,
+      content,
+      (current) =>
+        resolveTemplateBumps(
+          current,
+          sides.before,
+          JSON_FILE_RE.test(filePath),
+        ),
+      'the version bumps of a block, keeping removed entries removed',
     )
   }
 
@@ -150,6 +198,94 @@ function resolveFile(filePath: string, mergirafBin: string): void {
     )
   } else {
     core.info('resolved')
+  }
+}
+
+const makeScratchDir = Result.fromThrowable(
+  () => mkdtempSync(join(tmpdir(), 'conflicts-')),
+  (caught: unknown) => caught,
+)
+
+const removeScratchDir = Result.fromThrowable(
+  (dir: string) => {
+    rmSync(dir, { recursive: true, force: true })
+  },
+  (caught: unknown) => caught,
+)
+
+// Merges the file again with the owner of each pin line written into its key,
+// and runs the stages on a scratch copy, so that those keys never reach
+// `filePath` even when a step fails.
+function resolveStructured(
+  dir: string,
+  filePath: string,
+  input: string,
+  mergirafBin: string,
+): void {
+  const sides = readMergeSides(dir, filePath, input)
+  const owned: Sides = {
+    before: ownKeys(sides.before),
+    base: ownKeys(sides.base),
+    after: ownKeys(sides.after),
+  }
+  if (
+    owned.before === sides.before &&
+    owned.base === sides.base &&
+    owned.after === sides.after
+  ) {
+    runStages(filePath, input, mergirafBin, sides)
+    return
+  }
+
+  if (!sides.fromStages) {
+    core.info(
+      `no index stages matching ${filePath}, rebuilt them from its markers`,
+    )
+  }
+  const workPath = join(dir, basename(filePath))
+  const merged = mergeSides(dir, owned)
+  const written =
+    merged === undefined ? undefined : writeConflictFile(workPath, merged)
+  if (merged === undefined || written === undefined || written.isErr()) {
+    core.warning(`failed to merge ${filePath} again, leaving its conflicts`)
+    return
+  }
+  if (CONFLICT_MARKER_RE.test(merged)) {
+    runStages(workPath, merged, mergirafBin, owned)
+  }
+  const result = readConflictFile(workPath).andThen((content) =>
+    writeConflictFile(filePath, releaseKeys(content)),
+  )
+  if (result.isErr()) {
+    const caught = result.error
+    const detail = caught instanceof Error ? caught.message : String(caught)
+    core.warning(`failed to write ${filePath}: ${detail}`)
+  }
+}
+
+function resolveFile(filePath: string, mergirafBin: string): void {
+  const inputResult = readConflictFile(filePath)
+  if (inputResult.isErr()) {
+    const caught = inputResult.error
+    const detail = caught instanceof Error ? caught.message : String(caught)
+    core.warning(`failed to read ${filePath} before mergiraf: ${detail}`)
+    return
+  }
+  const input = inputResult.value
+
+  if (!STRUCTURED_FILE_RE.test(filePath) || !CONFLICT_MARKER_RE.test(input)) {
+    runStages(filePath, input, mergirafBin, undefined)
+    return
+  }
+  const dir = makeScratchDir()
+  if (dir.isErr()) {
+    core.warning(`failed to make a scratch directory, leaving ${filePath}`)
+    return
+  }
+  resolveStructured(dir.value, filePath, input, mergirafBin)
+  const removed = removeScratchDir(dir.value)
+  if (removed.isErr()) {
+    core.warning(`failed to remove ${dir.value}`)
   }
 }
 

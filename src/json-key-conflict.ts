@@ -4,8 +4,11 @@ import {
   AFTER_MARKER,
   BASE_MARKER,
   BEFORE_MARKER,
+  endsEnclosure,
   forEachConflictBlock,
   SEP_MARKER,
+  stripLastComma,
+  stripTrailingComma,
 } from '#conflict-block'
 
 // Parses a single conflict-block line, already comma-stripped by the caller
@@ -116,26 +119,21 @@ function resolveKey(
   return { kind: 'conflict' }
 }
 
-// Kept lines always get their comma forced on push (see the 'keep' branch
-// below); only the last line of a fully-resolved block gets its comma
-// corrected against what follows the block in the file, stripped if the
-// block is immediately followed by an object/array close.
-function endsEnclosure(nextLine: string | undefined): boolean {
-  if (nextLine === undefined) return true
-  const trimmed = nextLine.trim()
-  return trimmed.startsWith('}') || trimmed.startsWith(']')
-}
+const withTrailingComma = (line: string): string =>
+  `${stripTrailingComma(line)},`
 
-function withTrailingComma(line: string, want: boolean): string {
-  const stripped = line.replace(/,\s*$/, '')
-  return want ? `${stripped},` : stripped
-}
+// Whether the input had a comma on this entry as its side's last line
+// (vacuously true for an absent entry), so that comma is to be preserved.
+const endedItsSide = (entry: LineEntry | undefined, side: string[]): boolean =>
+  entry === undefined ||
+  (entry.line === side.at(-1) && entry.line.trimEnd().endsWith(','))
 
 function resolveBlock(
   before: string[],
   base: string[],
   after: string[],
   nextLine: string | undefined,
+  preceding: string[],
 ): string[] | null {
   const beforeMap = parseKeyLines(before)
   if (beforeMap === null) return null
@@ -145,7 +143,9 @@ function resolveBlock(
   if (afterMap === null) return null
 
   const output: string[] = []
-  let hasConflict = false
+  // Whether the output ends with a conflict block whose commas are to be left
+  // as the input had them.
+  let keepsCommas = false
   for (const key of orderedKeys(beforeMap, afterMap)) {
     const beforeEntry = beforeMap.get(key)
     const baseEntry = baseMap.get(key)
@@ -153,23 +153,33 @@ function resolveBlock(
     const resolution = resolveKey(baseEntry, beforeEntry, afterEntry)
 
     if (resolution.kind === 'keep') {
-      output.push(withTrailingComma(resolution.line, true))
+      output.push(withTrailingComma(resolution.line))
+      keepsCommas = false
     } else if (resolution.kind === 'conflict') {
-      hasConflict = true
+      keepsCommas =
+        endedItsSide(beforeEntry, before) &&
+        endedItsSide(baseEntry, base) &&
+        endedItsSide(afterEntry, after)
       output.push(BEFORE_MARKER)
-      if (beforeEntry !== undefined) output.push(beforeEntry.line)
+      if (beforeEntry !== undefined) {
+        output.push(withTrailingComma(beforeEntry.line))
+      }
       output.push(BASE_MARKER)
-      if (baseEntry !== undefined) output.push(baseEntry.line)
+      if (baseEntry !== undefined) {
+        output.push(withTrailingComma(baseEntry.line))
+      }
       output.push(SEP_MARKER)
-      if (afterEntry !== undefined) output.push(afterEntry.line)
+      if (afterEntry !== undefined) {
+        output.push(withTrailingComma(afterEntry.line))
+      }
       output.push(AFTER_MARKER)
     }
   }
 
-  const lastIndex = output.length - 1
-  const lastLine = output[lastIndex]
-  if (!hasConflict && lastLine !== undefined) {
-    output[lastIndex] = withTrailingComma(lastLine, !endsEnclosure(nextLine))
+  // Drop the comma forced above when the enclosing object closes right after,
+  // unless the input itself had it on the final conflict block.
+  if (endsEnclosure(nextLine) && !keepsCommas) {
+    stripLastComma(output.length > 0 ? output : preceding)
   }
 
   return output
@@ -185,7 +195,7 @@ function resolveBlock(
  * values) are left untouched.
  */
 export function resolveJsonKeyConflicts(content: string): string {
-  return forEachConflictBlock(content, (block, nextLine) =>
-    resolveBlock(block.before, block.base, block.after, nextLine),
+  return forEachConflictBlock(content, (block, nextLine, preceding) =>
+    resolveBlock(block.before, block.base, block.after, nextLine, preceding),
   )
 }

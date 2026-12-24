@@ -351,6 +351,21 @@ thiserror = "=2.0.19"
     })
   })
 
+  it('leaves the block untouched when the lines name different dependencies', () => {
+    const input = `<<<<<<< before updating
+  - uses: example/setup-foo@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v3.0.0
+||||||| last update
+  - uses: example/setup-bar@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v1.0.0
+=======
+  - uses: example/setup-bar@cccccccccccccccccccccccccccccccccccccccc # v4.0.0
+>>>>>>> after updating
+`
+    expect(resolveVersionConflicts(input)).toEqual({
+      content: input,
+      resolvedCount: 0,
+    })
+  })
+
   it('returns content unchanged when it has no conflict markers', () => {
     const input = `{
   "version": "1.0.0"

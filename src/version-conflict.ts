@@ -8,43 +8,22 @@ import {
   forEachConflictBlock,
   SEP_MARKER,
 } from '#conflict-block'
+import { sameEntry, VERSION_TOKEN_RE } from '#keyed-lines'
 
-// Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
-// segment count is unbounded so a longer dotted run (e.g. an IP address) is
-// captured whole rather than silently truncated to its first 3 segments;
-// MAX_SEGMENTS_RE below then rejects anything semver.coerce can't represent
-// faithfully instead of comparing a truncated prefix.
-const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g
+// Rejects anything semver.coerce can't represent faithfully instead of
+// comparing a truncated prefix.
 const MAX_SEGMENTS_RE = /^v?\d+(?:\.\d+){0,2}(?:[-+][0-9A-Za-z.]+)?$/
 
-// The run of pin-range operator characters immediately preceding a version
-// token (e.g. `=2.0.19`, `^1.2.3`, `= 2.0.19`). mergiraf can mis-pair two
-// unrelated key-value lines that happen to end in a comparable version (see
-// pickNewerLine below); when it does, the value's pin syntax often still
-// betrays the mismatch even though the rest of the line reads as plausible.
-// Trailing whitespace between the operator and the version is skipped so it
-// doesn't mask the operator into an empty match.
-const PIN_PREFIX_RE = /([~^=<>!]+)\s*$/
-
-interface VersionMatch {
-  version: string
-  pinPrefix: string
-}
-
-function matchSingleVersion(line: string): VersionMatch | null {
+function matchSingleVersion(line: string): string | null {
   const matches = [...line.matchAll(VERSION_TOKEN_RE)]
   if (matches.length !== 1) return null
-  const match = matches[0]
-  if (match === undefined) return null
-  const token = match[0]
-  if (!MAX_SEGMENTS_RE.test(token)) return null
+  const token = matches[0]?.[0]
+  if (token === undefined || !MAX_SEGMENTS_RE.test(token)) return null
   // includePrerelease so a prerelease tag (e.g. `2.0.0-rc.1`) doesn't coerce
   // down to the same value as its stable counterpart (`2.0.0`) and get
   // treated as an equal, tie-broken-to-after version.
   const coerced = semver.coerce(token, { includePrerelease: true })
-  if (coerced === null) return null
-  const pinPrefix = PIN_PREFIX_RE.exec(line.slice(0, match.index))?.[1] ?? ''
-  return { version: coerced.version, pinPrefix }
+  return coerced === null ? null : coerced.version
 }
 
 /**
@@ -52,16 +31,15 @@ function matchSingleVersion(line: string): VersionMatch | null {
  * winning line's unrelated content (e.g. a SHA pin next to a version
  * comment) travels with it instead of being reconstructed field-by-field.
  * Returns null when either side isn't a single unambiguous version, or when
- * the two sides pin the version differently (e.g. `= 2.0.19` vs a bare
- * `0.8`) — that mismatch is the signature of mergiraf having paired up two
- * unrelated fields rather than an actual version bump.
+ * the lines differ in anything but the version, commit hash, quoting, and
+ * trailing comment (e.g. another dependency's name, a different pin operator).
  */
 function pickNewerLine(before: string, after: string): string | null {
-  const beforeMatch = matchSingleVersion(before)
-  const afterMatch = matchSingleVersion(after)
-  if (beforeMatch === null || afterMatch === null) return null
-  if (beforeMatch.pinPrefix !== afterMatch.pinPrefix) return null
-  return semver.gt(beforeMatch.version, afterMatch.version) ? before : after
+  const beforeVersion = matchSingleVersion(before)
+  const afterVersion = matchSingleVersion(after)
+  if (beforeVersion === null || afterVersion === null) return null
+  if (!sameEntry(before, after)) return null
+  return semver.gt(beforeVersion, afterVersion) ? before : after
 }
 
 interface BlockResolution {

@@ -3,6 +3,34 @@ export const BASE_MARKER = '||||||| last update'
 export const SEP_MARKER = '======='
 export const AFTER_MARKER = '>>>>>>> after updating'
 
+export const stripTrailingComma = (line: string): string =>
+  line.replace(/,\s*$/, '')
+
+// Whether the enclosing object/array ends right after the block, in which
+// case the block's last line must not end with a comma.
+export function endsEnclosure(nextLine: string | undefined): boolean {
+  if (nextLine === undefined) return true
+  const trimmed = nextLine.trim()
+  return trimmed.startsWith('}') || trimmed.startsWith(']')
+}
+
+// Strips the comma of the last line, on every side when `lines` ends in a
+// conflict block.
+export function stripLastComma(lines: string[]): void {
+  const stripAt = (i: number): void => {
+    const line = lines[i]
+    if (line !== undefined) lines[i] = stripTrailingComma(line)
+  }
+  if (lines.at(-1) !== AFTER_MARKER) {
+    stripAt(lines.length - 1)
+    return
+  }
+  const sideEnds = [BASE_MARKER, SEP_MARKER, AFTER_MARKER]
+  for (let i = lines.lastIndexOf(BEFORE_MARKER); i < lines.length; i++) {
+    if (sideEnds.includes(lines[i] ?? '')) stripAt(i - 1)
+  }
+}
+
 interface TakeResult {
   taken: string[]
   nextIndex: number
@@ -51,7 +79,8 @@ function readBlock(lines: string[], start: number): ParsedBlock | null {
 
 // Shared scan for callers that resolve each `<<<<<<< before updating` ...
 // `>>>>>>> after updating` block independently: walks the file line by line,
-// hands each parsed block (plus the line immediately following it) to
+// hands each parsed block (plus the line immediately following it and the
+// output lines so far, which it may rewrite) to
 // `resolve`, and splices in its return value — or, when `resolve` returns
 // null (block left unresolved) or the block fails to parse, the original
 // marker text verbatim. Also normalizes CRLF to LF for the scan and restores
@@ -62,6 +91,7 @@ export function forEachConflictBlock(
   resolve: (
     block: ParsedBlock,
     nextLine: string | undefined,
+    preceding: string[],
   ) => string[] | null,
 ): string {
   const hasCrlf = content.includes('\r\n')
@@ -85,7 +115,7 @@ export function forEachConflictBlock(
       continue
     }
     output.push(
-      ...(resolve(block, lines[block.nextIndex]) ?? [
+      ...(resolve(block, lines[block.nextIndex], output) ?? [
         BEFORE_MARKER,
         ...block.before,
         BASE_MARKER,
