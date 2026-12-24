@@ -4,7 +4,13 @@ import {
   stripLastComma,
   stripTrailingComma,
 } from '#conflict-block'
-import { KEY_PATTERN, ownerInKey, referenceName } from '#owned-keys'
+import {
+  KEY_PATTERN,
+  ownerInKey,
+  PIN_KEYS,
+  REFERENCE_KEYS,
+  referenceName,
+} from '#owned-keys'
 
 // Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
 // segment count is unbounded so a longer dotted run (e.g. an IP address) is
@@ -49,9 +55,6 @@ interface LineEntry {
 
 const NO_ENTRY: LineEntry = { name: undefined, declared: [], pairs: [] }
 
-// Keys that pin their entry rather than name one.
-const INLINE_PIN_KEY_RE = /^(?:version|tag|rev|ref)$/
-
 // Expects the keys of pin lines to carry their owner (see `ownKeys`).
 function entryOf(line: string): LineEntry {
   const text = normalize(line)
@@ -66,7 +69,7 @@ function entryOf(line: string): LineEntry {
   const match = KEYED_LINE_RE.exec(text)
   if (match === null) return NO_ENTRY
   const key = unquote(match[1] ?? '')
-  const isReference = key === 'uses' || key === 'image'
+  const isReference = REFERENCE_KEYS.has(key)
   // The comment after a commit hash tells the version of that hash.
   const value = isReference ? (match[2] ?? '') : stripComment(match[2] ?? '')
   const owner = isReference
@@ -97,7 +100,7 @@ function entryOf(line: string): LineEntry {
       const innerValue = unquote(inner[2] ?? '')
       declared.push(innerKey)
       if (innerKey === 'package') declared.push(innerValue)
-      return INLINE_PIN_KEY_RE.test(innerKey)
+      return PIN_KEYS.has(innerKey)
         ? `${key}.${innerKey} ${innerValue}`
         : `${innerKey} ${innerValue}`
     })
