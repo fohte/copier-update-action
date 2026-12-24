@@ -5,12 +5,16 @@ import * as core from '@actions/core'
 import { Result } from 'neverthrow'
 
 import { resolveJsonKeyConflicts } from '#json-key-conflict'
+import { dropEntriesRemovedByRepo, inventsEntries } from '#keyed-lines'
 import { resolveVersionConflicts } from '#version-conflict'
 
 // Anchored to a whole line (optionally CRLF) so a source file that merely
 // mentions the marker string (e.g. this constant, a test fixture) isn't
 // mistaken for an unresolved conflict.
 const CONFLICT_MARKER_RE = /^<<<<<<< before updating\r?$/m
+
+const STRUCTURED_FILE_RE = /\.(json[5c]?|toml|ya?ml)$/
+const JSON_FILE_RE = /\.json[5c]?$/
 
 // mergiraf defaults --keep-backup to true, writing a `<file>.orig` copy of
 // the pre-resolution content that is never cleaned up and ends up committed
@@ -61,6 +65,14 @@ function applyResolver(
 
 function resolveFile(filePath: string, mergirafBin: string): void {
   let exitStatus = 0
+  const inputResult = readConflictFile(filePath)
+  if (inputResult.isErr()) {
+    const caught = inputResult.error
+    const detail = caught instanceof Error ? caught.message : String(caught)
+    core.warning(`failed to read ${filePath} before mergiraf: ${detail}`)
+    return
+  }
+  const input = inputResult.value
   const solveResult = runMergiraf(mergirafBin, filePath)
   if (solveResult.isErr()) {
     const caught = solveResult.error
@@ -103,6 +115,23 @@ function resolveFile(filePath: string, mergirafBin: string): void {
   }
   let content = readResult.value
 
+  const isStructured = STRUCTURED_FILE_RE.test(filePath)
+  if (isStructured && inventsEntries(input, content)) {
+    const restoreResult = writeConflictFile(filePath, input)
+    if (restoreResult.isErr()) {
+      const caught = restoreResult.error
+      const detail = caught instanceof Error ? caught.message : String(caught)
+      core.warning(
+        `failed to restore ${filePath}, check the mergiraf result by hand: ${detail}`,
+      )
+      return
+    }
+    content = input
+    core.info(
+      'discarded the mergiraf result: it gave a name a value found on no side',
+    )
+  }
+
   // JSON key-level merge runs first so it can isolate a single genuinely
   // conflicting key (e.g. a version string) away from keys that only one
   // side touched; the version-conflict pass below then has a clean
@@ -114,6 +143,16 @@ function resolveFile(filePath: string, mergirafBin: string): void {
       content,
       resolveJsonKeyConflicts,
       'a package.json-style key conflict via key-level merge',
+    )
+  }
+
+  if (isStructured && CONFLICT_MARKER_RE.test(content)) {
+    content = applyResolver(
+      filePath,
+      content,
+      (current) =>
+        dropEntriesRemovedByRepo(current, JSON_FILE_RE.test(filePath)),
+      'a version bump of an entry the repository had removed',
     )
   }
 

@@ -117,9 +117,9 @@ function resolveKey(
 }
 
 // Kept lines always get their comma forced on push (see the 'keep' branch
-// below); only the last line of a fully-resolved block gets its comma
-// corrected against what follows the block in the file, stripped if the
-// block is immediately followed by an object/array close.
+// below); a kept line ending the block gets its comma corrected against what
+// follows the block in the file, stripped if the block is immediately
+// followed by an object/array close.
 function endsEnclosure(nextLine: string | undefined): boolean {
   if (nextLine === undefined) return true
   const trimmed = nextLine.trim()
@@ -145,7 +145,6 @@ function resolveBlock(
   if (afterMap === null) return null
 
   const output: string[] = []
-  let hasConflict = false
   for (const key of orderedKeys(beforeMap, afterMap)) {
     const beforeEntry = beforeMap.get(key)
     const baseEntry = baseMap.get(key)
@@ -155,7 +154,6 @@ function resolveBlock(
     if (resolution.kind === 'keep') {
       output.push(withTrailingComma(resolution.line, true))
     } else if (resolution.kind === 'conflict') {
-      hasConflict = true
       output.push(BEFORE_MARKER)
       if (beforeEntry !== undefined) output.push(beforeEntry.line)
       output.push(BASE_MARKER)
@@ -168,7 +166,7 @@ function resolveBlock(
 
   const lastIndex = output.length - 1
   const lastLine = output[lastIndex]
-  if (!hasConflict && lastLine !== undefined) {
+  if (lastLine !== undefined && lastLine !== AFTER_MARKER) {
     output[lastIndex] = withTrailingComma(lastLine, !endsEnclosure(nextLine))
   }
 

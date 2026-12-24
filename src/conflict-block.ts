@@ -51,7 +51,8 @@ function readBlock(lines: string[], start: number): ParsedBlock | null {
 
 // Shared scan for callers that resolve each `<<<<<<< before updating` ...
 // `>>>>>>> after updating` block independently: walks the file line by line,
-// hands each parsed block (plus the line immediately following it) to
+// hands each parsed block (plus the line immediately following it and the
+// output lines so far, which it may rewrite) to
 // `resolve`, and splices in its return value — or, when `resolve` returns
 // null (block left unresolved) or the block fails to parse, the original
 // marker text verbatim. Also normalizes CRLF to LF for the scan and restores
@@ -62,6 +63,7 @@ export function forEachConflictBlock(
   resolve: (
     block: ParsedBlock,
     nextLine: string | undefined,
+    preceding: string[],
   ) => string[] | null,
 ): string {
   const hasCrlf = content.includes('\r\n')
@@ -85,7 +87,7 @@ export function forEachConflictBlock(
       continue
     }
     output.push(
-      ...(resolve(block, lines[block.nextIndex]) ?? [
+      ...(resolve(block, lines[block.nextIndex], output) ?? [
         BEFORE_MARKER,
         ...block.before,
         BASE_MARKER,

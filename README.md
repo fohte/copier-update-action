@@ -13,9 +13,10 @@ Renovate ships a [Copier manager](https://docs.renovatebot.com/modules/manager/c
 This action narrows that gap with a multi-stage pipeline:
 
 1. It configures `git config merge.conflictStyle diff3` before running `copier update`, so each conflict block carries the common ancestor (`|||||||` section). This is what mergiraf needs to perform a 3-way merge.
-2. It hands each conflicted file to `mergiraf solve`. mergiraf's structured merger works at the key level, so a JSON conflict that previously left a 12-line marker around four keys can come back as a 4-line marker around just the one key that actually collides. Fully resolvable blocks disappear entirely; the rest shrink to the still-unresolved regions.
+2. It hands each conflicted file to `mergiraf solve`. mergiraf's structured merger works at the key level, so a JSON conflict that previously left a 12-line marker around four keys can come back as a 4-line marker around just the one key that actually collides. Fully resolvable blocks disappear entirely; the rest shrink to the still-unresolved regions. For JSON, TOML, and YAML files, mergiraf's result is discarded when it pairs a name with a value that none of the three sides had (mergiraf can mistake a removed dependency and another one for a rename), and the following stages start from the content before mergiraf.
 3. For conflict blocks that are flat JSON key/value maps (`package.json` dependencies, scripts, ...) that mergiraf still leaves bundled together, it merges key-by-key: a key changed on only one side is adopted from that side, and only a key changed differently on both sides stays conflicted, isolated into its own marker block.
-4. For conflicts still left behind, it compares the `before updating` and `after updating` sides as versions. When both sides parse as a comparable version, it keeps whichever is semantically newer — following the template's bump, or keeping the repository's own newer value instead of downgrading it. Conflicts that aren't a clean version-only difference are left for manual resolution.
+4. In JSON, TOML, and YAML files, a block where the template only bumped the version of dependencies the repository had removed is resolved to the repository's side. It stays conflicted when the same name still appears elsewhere in the repository's file, or when the template changed anything besides the version.
+5. For conflicts still left behind, it compares the `before updating` and `after updating` sides as versions. When two lines are identical apart from the version and commit hash, it keeps whichever is semantically newer — following the template's bump, or keeping the repository's own newer value instead of downgrading it. Conflicts that aren't a clean version-only difference are left for manual resolution.
 
 The net effect is that PRs which previously needed manual conflict resolution often merge cleanly, and the ones that don't have a strictly smaller surface to review.
 
@@ -43,11 +44,11 @@ with:
 
 ## Outputs
 
-| name               | type                                       | description                                                                                                                                                     |
-| ------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target-version`   | string (e.g. `v0.8.10`)                    | the ref that was actually applied. Same as the input when set; otherwise the resolved latest tag.                                                               |
-| `changed`          | `'true'` \| `'false'`                      | whether tracked files differ from `HEAD` after the update.                                                                                                      |
-| `unresolved-files` | newline-separated string (empty when none) | paths of files that still contain conflict markers after mergiraf, the JSON key-level merge, and the version-based resolver have all attempted to resolve them. |
+| name               | type                                       | description                                                                                                   |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `target-version`   | string (e.g. `v0.8.10`)                    | the ref that was actually applied. Same as the input when set; otherwise the resolved latest tag.             |
+| `changed`          | `'true'` \| `'false'`                      | whether tracked files differ from `HEAD` after the update.                                                    |
+| `unresolved-files` | newline-separated string (empty when none) | paths of files that still contain conflict markers after all the stages above have attempted to resolve them. |
 
 `unresolved-files` uses newlines because `$GITHUB_OUTPUT` values are strings. Convert to a JSON array for downstream steps with:
 
