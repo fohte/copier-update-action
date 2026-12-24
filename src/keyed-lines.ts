@@ -119,13 +119,15 @@ export function inventsEntries(sides: string[], output: string): boolean {
 }
 
 /**
- * Resolves, to the repository's side, conflict blocks where the template only
- * bumped the version of entries whose name the repository's file (`before`) no
- * longer has anywhere. Other blocks are left untouched. Pin lines in `content`
- * and `before` must carry their owner in the key (see `ownKeys`). With
- * `isJson`, a comma left before a closing bracket is removed.
+ * Resolves conflict blocks where the template only bumped versions, and the
+ * repository left each bumped line as it was or removed its entry: the former
+ * take the bump and the latter stay removed. An entry is removed only when its
+ * name is nowhere in the repository's file (`before`). Other blocks are left
+ * untouched. Pin lines in `content` and `before` must carry their owner in the
+ * key (see `ownKeys`). With `isJson`, a comma left before a closing bracket is
+ * removed.
  */
-export function dropEntriesRemovedByRepo(
+export function resolveTemplateBumps(
   content: string,
   before: string,
   isJson: boolean,
@@ -137,18 +139,26 @@ export function dropEntriesRemovedByRepo(
   return forEachConflictBlock(content, (block, nextLine, preceding) => {
     if (block.base.length !== block.after.length) return null
 
-    let changed = false
+    const untouched = new Set(block.before.map(normalize))
+    const bumps = new Map<string, string>()
     for (const [i, base] of block.base.entries()) {
       const after = block.after[i] ?? ''
-      if (normalize(base) === normalize(after)) continue
+      const [from, to] = [normalize(base), normalize(after)]
+      if (from === to) continue
       const { name } = entryOf(base)
-      if (name === undefined || repoNames.has(name)) return null
+      if (name === undefined) return null
+      if (repoNames.has(name) && !untouched.has(from)) return null
       if (maskVersions(base) !== maskVersions(after)) return null
-      changed = true
+      if ((bumps.get(from) ?? to) !== to) return null
+      bumps.set(from, to)
     }
-    if (!changed) return null
+    if (bumps.size === 0) return null
 
-    const kept = [...block.before]
+    const kept = block.before.map((line) => {
+      const from = normalize(line)
+      const to = bumps.get(from)
+      return to === undefined ? line : line.replace(from, () => to)
+    })
     if (isJson && endsEnclosure(nextLine)) {
       stripLastComma(kept.length > 0 ? kept : preceding)
     }

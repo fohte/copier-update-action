@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { dropEntriesRemovedByRepo } from '#keyed-lines'
+import { resolveTemplateBumps } from '#keyed-lines'
 
-describe('dropEntriesRemovedByRepo', () => {
+describe('resolveTemplateBumps', () => {
   it('keeps the block when the template also added a line to it', () => {
     const input = `[dependencies]
 <<<<<<< before updating
@@ -14,7 +14,7 @@ baz = "1.0.0"
 >>>>>>> after updating
 `
 
-    expect(dropEntriesRemovedByRepo(input, '[dependencies]\n', false)).toEqual(
+    expect(resolveTemplateBumps(input, '[dependencies]\n', false)).toEqual(
       input,
     )
   })

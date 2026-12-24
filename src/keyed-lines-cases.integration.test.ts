@@ -242,7 +242,7 @@ const cases: Case[] = [
     expected: ['jobs:', ...job('a', checkout)],
   },
   {
-    title: 'keeps the conflict for an action another job still uses',
+    title: 'bumps a remaining step while another job drops it',
     file: 'ci.yaml',
     before: [
       'jobs:',
@@ -253,15 +253,28 @@ const cases: Case[] = [
     after: ['jobs:', ...job('a', checkout, setupFoo('c', 'v1.1.0'))],
     expected: [
       'jobs:',
+      ...job('a', checkout),
+      ...job('b', setupFoo('c', 'v1.1.0')),
+    ],
+  },
+  {
+    title: 'keeps the conflict for an action another job still uses',
+    file: 'ci.yaml',
+    before: [
+      'jobs:',
+      ...job('a', checkout),
+      ...job('b', setupFoo('d', 'v0.9.0')),
+    ],
+    base: ['jobs:', ...job('a', checkout, setupFoo('b', 'v1.0.0'))],
+    after: ['jobs:', ...job('a', checkout, setupFoo('c', 'v1.1.0'))],
+    expected: [
+      'jobs:',
       ...job(
         'a',
         checkout,
-        ...block(
-          ['  b:', '    steps:', setupFoo('b', 'v1.0.0')],
-          [setupFoo('b', 'v1.0.0')],
-          [setupFoo('c', 'v1.1.0')],
-        ),
+        ...block([], [setupFoo('b', 'v1.0.0')], [setupFoo('c', 'v1.1.0')]),
       ),
+      ...job('b', setupFoo('d', 'v0.9.0')),
     ],
   },
   {

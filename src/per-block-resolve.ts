@@ -7,7 +7,7 @@ import * as core from '@actions/core'
 import { Result } from 'neverthrow'
 
 import { resolveJsonKeyConflicts } from '#json-key-conflict'
-import { dropEntriesRemovedByRepo, inventsEntries } from '#keyed-lines'
+import { inventsEntries, resolveTemplateBumps } from '#keyed-lines'
 import { mergeSides, readMergeSides, type Sides } from '#merge-sides'
 import { ownKeys, releaseKeys } from '#owned-keys'
 import { resolveVersionConflicts } from '#version-conflict'
@@ -156,12 +156,12 @@ function runStages(
       filePath,
       content,
       (current) =>
-        dropEntriesRemovedByRepo(
+        resolveTemplateBumps(
           current,
           sides.before,
           JSON_FILE_RE.test(filePath),
         ),
-      'a version bump of an entry the repository had removed',
+      'the version bumps of a block, keeping removed entries removed',
     )
   }
 
