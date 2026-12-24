@@ -152,7 +152,34 @@ bar = "1.0.0"
     },
   )
 
+  it('keeps a mergiraf result that recombines an inline table from both sides', async () => {
+    const input = `[dependencies]
+${conflict(
+  'foo = { version = "1.0.0", features = "a" }\n',
+  'foo = { version = "1.0.0", features = "b" }\n',
+  'foo = { version = "2.0.0", features = "b" }\n',
+)}`
+
+    expect(await resolve('Cargo.toml', input)).toEqual(`[dependencies]
+foo = { version = "2.0.0", features = "a" }
+`)
+  })
+
   it.each([
+    [
+      'the name remains as a table of its own',
+      `[dependencies]
+${conflict('', 'foo = "3.6.0"\n', 'foo = "3.7.1"\n')}
+[dependencies.foo]
+version = "3.0.0"
+`,
+    ],
+    [
+      'the name remains as a dotted key',
+      `[dependencies]
+${conflict('', 'foo = "3.6.0"\n', 'foo = "3.7.1"\n')}foo.version = "3.0.0"
+`,
+    ],
     [
       'the name remains elsewhere in the file',
       `[dependencies]

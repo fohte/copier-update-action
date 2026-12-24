@@ -1,4 +1,9 @@
-import { forEachConflictBlock, type ParsedBlock } from '#conflict-block'
+import {
+  endsEnclosure,
+  forEachConflictBlock,
+  type ParsedBlock,
+  stripTrailingComma,
+} from '#conflict-block'
 
 // Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
 // segment count is unbounded so a longer dotted run (e.g. an IP address) is
@@ -6,16 +11,17 @@ import { forEachConflictBlock, type ParsedBlock } from '#conflict-block'
 export const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g
 const COMMIT_HASH_RE = /\b[0-9a-f]{40,}\b/g
 
-// shortcut: a name is only the key written on the same line as its value, so
-// a TOML `[dependencies.foo]` table header is not seen; parse the file if
-// such tables get mispaired.
+// A name is only the key on the same line as its value, so the `foo` of a
+// TOML `[dependencies.foo]` table is not paired with the table's values.
 const KEYED_LINE_RE = /^(?:- )?("[^"]+"|'[^']+'|[\w./@-]+)\s*[:=]\s*(.+)$/
+const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
 
-const normalize = (line: string): string => line.trim().replace(/,$/, '')
+const normalize = (line: string): string => stripTrailingComma(line.trim())
 
-const stripComma = (line: string): string => line.replace(/,\s*$/, '')
-
-/** The line without its version, so equal results mean the same entry. */
+/**
+ * The line with versions and commit hashes masked and indentation and
+ * trailing comma removed, so equal results mean the same entry.
+ */
 export const maskVersions = (line: string): string =>
   normalize(line)
     .replace(COMMIT_HASH_RE, '<hash>')
@@ -23,6 +29,22 @@ export const maskVersions = (line: string): string =>
 
 const keyOf = (line: string): string | undefined =>
   KEYED_LINE_RE.exec(normalize(line))?.[1]
+
+const unquote = (name: string): string => name.replace(/["']/g, '').trim()
+
+// The name an entry stands for, whether written `foo`, `"foo"`, or
+// `foo.version`.
+const entryName = (key: string): string =>
+  unquote(key).replace(/\.version$/, '')
+
+// Every name a line can define an entry under, including the segments of a
+// dotted key or a table header such as `[dependencies.foo]`.
+function definedNames(line: string): string[] {
+  const path = TABLE_HEADER_RE.exec(normalize(line))?.[1] ?? keyOf(line)
+  if (path === undefined) return []
+  const name = unquote(path)
+  return [name, ...name.split('.')]
+}
 
 // The whole file as one of the three merge inputs saw it.
 const side = (
@@ -67,14 +89,16 @@ export function dropEntriesRemovedByRepo(
   content: string,
   isJson: boolean,
 ): string {
-  const repoKeys = new Set(side(content, (block) => block.before).map(keyOf))
+  const repoNames = new Set(
+    side(content, (block) => block.before).flatMap(definedNames),
+  )
 
   return forEachConflictBlock(content, (block, nextLine, preceding) => {
     const isRemoved = (line: string, otherSide: string[]): boolean => {
       const key = keyOf(line)
       return (
         key !== undefined &&
-        !repoKeys.has(key) &&
+        !repoNames.has(entryName(key)) &&
         otherSide.some((other) => maskVersions(other) === maskVersions(line))
       )
     }
@@ -84,16 +108,15 @@ export function dropEntriesRemovedByRepo(
       base.map(normalize).join('\n') === after.map(normalize).join('\n')
     if (base.length === block.base.length || !isSame) return null
 
-    const closes = /^\s*[}\]]/.test(nextLine ?? '')
-    if (!isJson || !closes) return block.before
+    if (!isJson || !endsEnclosure(nextLine)) return block.before
 
     // The removed entry was the last one, so the line now preceding the
     // closing bracket must lose its comma.
     const last = block.before.at(-1)
     if (last !== undefined) {
-      return [...block.before.slice(0, -1), stripComma(last)]
+      return [...block.before.slice(0, -1), stripTrailingComma(last)]
     }
-    preceding.push(...preceding.splice(-1).map(stripComma))
+    preceding.push(...preceding.splice(-1).map(stripTrailingComma))
     return []
   })
 }
