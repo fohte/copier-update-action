@@ -3,16 +3,17 @@
 // one by one without knowing what surrounds them.
 
 const PIN_KEYS = new Set(['version', 'tag', 'rev', 'ref'])
-// Their values name what they refer to, so their keys are left as they are: a
-// merger could otherwise take the key and the value from different sides.
+// Their values carry a ref or tag that is not part of the name.
 const REFERENCE_KEYS = new Set(['uses', 'image'])
-// A mapping is named by the first of these it has, else by its own key.
+// Keys whose value names their mapping, in priority order.
 const IDENTITY_KEYS = ['uses', 'repository', 'repo', 'image', 'package', 'name']
 // Keys that say nothing about what their children belong to.
 const TRANSPARENT_KEYS = new Set(['with', 'image'])
 
 const OWNER_RE = /__owner_((?:[0-9a-f]{2})+)/
-const KEY_RE = /^(\s*(?:- )?["']?)([\w./@-]+)(["']?\s*(?::(?=\s|$)|=)\s*)(.*)$/
+// The groups are the indentation, the key, and the value without a CR.
+const KEY_RE =
+  /^(\s*(?:- )?)("[^"]+"|'[^']+'|[\w./@-]+)\s*(?::(?=\s|$)|=)\s*([^\r]*)\r?$/
 const HEADER_RE = /^(\[+)([^[\]]+)\]+\s*(?:#.*)?$/
 // A collection, block scalar, anchor, or alias rather than a plain value.
 const NON_SCALAR_RE = /^[[{|>&*]/
@@ -109,8 +110,8 @@ export function ownKeys(content: string): string {
     const match = KEY_RE.exec(line)
     if (match === null) continue
     popTo(indent)
-    const key = match[2] ?? ''
-    const value = match[4] ?? ''
+    const key = (match[2] ?? '').replace(/["']/g, '')
+    const value = match[3] ?? ''
     const mapping = top()
     if (value !== '' && !NON_SCALAR_RE.test(value)) {
       mapping.scalars.set(key, scalarOf(value))
@@ -122,12 +123,15 @@ export function ownKeys(content: string): string {
   for (const { line, mapping } of pins) {
     const match = KEY_RE.exec(lines[line] ?? '')
     if (match === null) continue
-    const [, head = '', key = '', separator = '', value = ''] = match
+    const [, head = '', key = '', value = ''] = match
     if (scalarOf(value) === '' || NON_SCALAR_RE.test(value)) continue
     const owner = ownerOf(mapping)
     if (owner === undefined || owner === '') continue
     const hex = Buffer.from(owner).toString('hex')
-    lines[line] = `${head}${key}__owner_${hex}${separator}${value}`
+    // The suffix goes inside the quotes of a quoted key.
+    const end = head.length + key.length - (/["']$/.test(key) ? 1 : 0)
+    const text = lines[line] ?? ''
+    lines[line] = `${text.slice(0, end)}__owner_${hex}${text.slice(end)}`
   }
   return lines.join('\n')
 }

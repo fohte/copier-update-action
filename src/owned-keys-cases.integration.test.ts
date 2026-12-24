@@ -85,7 +85,8 @@ const jsonDependencies = (...entries: string[]): string[] => [
   '}',
 ]
 
-// Replaces `bar` with `foo` in the template, then bumps `foo`.
+// The repository replaced the template's `foo` with `bar`; the template bumps
+// `foo`.
 const replaced = (
   entry: (name: string, version: string) => string[],
 ): Versions & { expected: string[] } => ({
@@ -132,6 +133,32 @@ const cases: Case[] = [
     file: 'values.yaml',
     ...replaced(image),
     needsStages: true,
+  },
+  {
+    title: 'keeps the ref of the repository that a step checks out',
+    file: 'ci.yaml',
+    ...replaced((name, version) =>
+      workflow(
+        '      - uses: example/checkout@v1.0.0',
+        '        with:',
+        `          repository: example/${name}`,
+        `          ref: v${version}`,
+      ),
+    ),
+    needsStages: true,
+  },
+  {
+    title: 'keeps the version of a file with CRLF line endings',
+    file: 'a.yaml',
+    ...replaced((name, version) => [`${name}:\r`, `  version: ${version}\r`]),
+  },
+  {
+    title: 'keeps the version under quoted keys',
+    file: 'a.yaml',
+    ...replaced((name, version) => [
+      `"tool ${name}":`,
+      `  "version": ${version}`,
+    ]),
   },
   {
     title: 'keeps the version of a list item whose name comes after it',
