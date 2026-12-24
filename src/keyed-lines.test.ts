@@ -14,6 +14,8 @@ baz = "1.0.0"
 >>>>>>> after updating
 `
 
-    expect(dropEntriesRemovedByRepo(input, false)).toEqual(input)
+    expect(dropEntriesRemovedByRepo(input, '[dependencies]\n', false)).toEqual(
+      input,
+    )
   })
 })
