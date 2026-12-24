@@ -404,4 +404,22 @@ describe('resolveJsonKeyConflicts', () => {
       ['  "keep": "yes"', '}'].join('\n'),
     )
   })
+
+  it('drops the comma on the preceding line when the whole block goes away', () => {
+    const input = [
+      '{',
+      '  "aaa": "1.0.0",',
+      BEFORE_MARKER,
+      BASE_MARKER,
+      '  "foo": "1.0.0"',
+      SEP_MARKER,
+      '  "foo": "1.0.0"',
+      AFTER_MARKER,
+      '}',
+    ].join('\n')
+
+    expect(resolveJsonKeyConflicts(input)).toEqual(
+      ['{', '  "aaa": "1.0.0"', '}'].join('\n'),
+    )
+  })
 })

@@ -133,6 +133,7 @@ function resolveBlock(
   base: string[],
   after: string[],
   nextLine: string | undefined,
+  preceding: string[],
 ): string[] | null {
   const beforeMap = parseKeyLines(before)
   if (beforeMap === null) return null
@@ -177,7 +178,9 @@ function resolveBlock(
 
   // Drop the comma forced above when the enclosing object closes right after,
   // unless the input itself had it on the final conflict block.
-  if (endsEnclosure(nextLine) && !keepsCommas) stripLastComma(output)
+  if (endsEnclosure(nextLine) && !keepsCommas) {
+    stripLastComma(output.length > 0 ? output : preceding)
+  }
 
   return output
 }
@@ -192,7 +195,7 @@ function resolveBlock(
  * values) are left untouched.
  */
 export function resolveJsonKeyConflicts(content: string): string {
-  return forEachConflictBlock(content, (block, nextLine) =>
-    resolveBlock(block.before, block.base, block.after, nextLine),
+  return forEachConflictBlock(content, (block, nextLine, preceding) =>
+    resolveBlock(block.before, block.base, block.after, nextLine, preceding),
   )
 }
