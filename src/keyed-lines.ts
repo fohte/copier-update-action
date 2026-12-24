@@ -2,6 +2,7 @@ import {
   endsEnclosure,
   forEachConflictBlock,
   type ParsedBlock,
+  stripLastComma,
   stripTrailingComma,
 } from '#conflict-block'
 
@@ -11,39 +12,125 @@ import {
 export const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g
 const COMMIT_HASH_RE = /\b[0-9a-f]{40,}\b/g
 
-// A name is only the key on the same line as its value, so the `foo` of a
-// TOML `[dependencies.foo]` table is not paired with the table's values.
-const KEYED_LINE_RE = /^(?:- )?("[^"]+"|'[^']+'|[\w./@-]+)\s*[:=]\s*(.+)$/
+// `key: value`, `key = value`, or a bare `key:` opening a nested block.
+const KEYED_LINE_RE =
+  /^(?:- )?("[^"]+"|'[^']+'|[\w./@-]+)\s*(?::$|[:=]\s*(.+)$)/
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
 
 const normalize = (line: string): string => stripTrailingComma(line.trim())
+const unquote = (text: string): string => text.replace(/["']/g, '').trim()
+const stripComment = (text: string): string => text.replace(/\s+#.*$/, '')
 
-/**
- * The line with versions and commit hashes masked and indentation and
- * trailing comma removed, so equal results mean the same entry.
- */
-export const maskVersions = (line: string): string =>
+const maskVersions = (line: string): string =>
   normalize(line)
     .replace(COMMIT_HASH_RE, '<hash>')
     .replace(VERSION_TOKEN_RE, '<version>')
 
-const keyOf = (line: string): string | undefined =>
-  KEYED_LINE_RE.exec(normalize(line))?.[1]
+/**
+ * Whether two lines differ in nothing but versions and commit hashes, quoting
+ * and trailing comments aside.
+ */
+export function sameEntry(a: string, b: string): boolean {
+  const comparable = (line: string): string =>
+    unquote(stripComment(maskVersions(line)))
+  return comparable(a) === comparable(b)
+}
 
-const unquote = (name: string): string => name.replace(/["']/g, '').trim()
+interface LineEntry {
+  // What the line is an entry of; undefined when no line says.
+  name: string | undefined
+  // Every name the line declares.
+  declared: string[]
+  // Every value the line assigns, each paired with what it is a value of.
+  pairs: string[]
+}
 
-// The name an entry stands for, whether written `foo`, `"foo"`, or
-// `foo.version`.
-const entryName = (key: string): string =>
-  unquote(key).replace(/\.version$/, '')
+const NO_ENTRY: LineEntry = { name: undefined, declared: [], pairs: [] }
 
-// Every name a line can define an entry under, including the segments of a
-// dotted key or a table header such as `[dependencies.foo]`.
-function definedNames(line: string): string[] {
-  const path = TABLE_HEADER_RE.exec(normalize(line))?.[1] ?? keyOf(line)
-  if (path === undefined) return []
-  const name = unquote(path)
-  return [name, ...name.split('.')]
+function nameOf(
+  key: string,
+  value: string,
+  parent: string | undefined,
+): string | undefined {
+  // These keys pin the enclosing entry rather than name one.
+  if (key === 'version' || key === 'tag' || key === 'rev') return parent
+  // An action or image is named by its value, minus the ref or tag.
+  if (key === 'uses' || key === 'image') {
+    return unquote(value)
+      .split('@')[0]
+      ?.replace(/:[^/:]*$/, '')
+  }
+  return key.replace(/\.version$/, '')
+}
+
+// Arrays and inline tables can be recombined from several sides, so their
+// elements are paired one by one.
+function entryOf(
+  key: string,
+  value: string,
+  parent: string | undefined,
+): LineEntry {
+  const name = nameOf(key, value, parent)
+  const owner = name ?? key
+  const declared = [...key.split('.'), ...(name === undefined ? [] : [name])]
+  if (!/^[[{]/.test(value)) {
+    const pairs = value === '' ? [] : [`${owner} ${unquote(value)}`]
+    return { name, declared, pairs }
+  }
+
+  const pairs = value
+    .split(/[[\]{},]/)
+    .map((element) => element.trim())
+    .filter((element) => element !== '')
+    .map((element) => {
+      const match = value.startsWith('{') ? KEYED_LINE_RE.exec(element) : null
+      if (match === null) return `${owner} ${unquote(element)}`
+      const inner = unquote(match[1] ?? '')
+      const innerValue = match[2] ?? ''
+      declared.push(inner)
+      const innerOwner = nameOf(inner, innerValue, name) ?? inner
+      return `${innerOwner} ${unquote(innerValue)}`
+    })
+  return { name, declared, pairs }
+}
+
+// What each line is an entry of, following TOML table headers, nesting by
+// indentation, and `- name: foo` list items.
+function parseLines(lines: string[]): LineEntry[] {
+  let table: string | undefined
+  const scopes: { indent: number; name: string | undefined }[] = []
+
+  return lines.map((line) => {
+    const text = normalize(line)
+    if (text === '' || text.startsWith('#')) return NO_ENTRY
+
+    const header = /^\S/.test(line)
+      ? TABLE_HEADER_RE.exec(text)?.[1]
+      : undefined
+    if (header !== undefined && !header.includes(',')) {
+      scopes.length = 0
+      const path = unquote(header).split('.')
+      table = path.at(-1)
+      return { name: table, declared: path, pairs: [] }
+    }
+
+    const indent = line.length - line.trimStart().length
+    while ((scopes.at(-1)?.indent ?? -1) >= indent) scopes.pop()
+    const parent = scopes.length > 0 ? scopes.at(-1)?.name : table
+
+    const match = KEYED_LINE_RE.exec(text)
+    const key = match === null ? undefined : unquote(match[1] ?? '')
+    const value = stripComment(match?.[2] ?? '')
+    const isItem = text.startsWith('- ')
+    if (isItem) {
+      const name = key === 'name' ? unquote(value) : undefined
+      scopes.push({ indent: indent + 1, name })
+    }
+    if (key === undefined) return NO_ENTRY
+
+    scopes.push({ indent: isItem ? indent + 2 : indent, name: key })
+    return entryOf(key, value, parent)
+  })
 }
 
 // The whole file as one of the three merge inputs saw it.
@@ -52,17 +139,14 @@ const side = (
   pick: (block: ParsedBlock) => string[],
 ): string[] => forEachConflictBlock(content, pick).split('\n')
 
-// Arrays and inline tables can be legitimately recombined from several sides,
-// so each quoted literal of a value is paired with the name separately.
-function namedValues(lines: string[]): string[] {
-  return lines.flatMap((line) => {
-    const match = KEYED_LINE_RE.exec(normalize(line))
-    if (match === null) return []
-    const [, key = '', value = ''] = match
-    const literals = value.match(/"[^"]*"/g) ?? [value]
-    return literals.map((literal) => `${key} ${literal}`)
-  })
-}
+// Each side is parsed on its own so that one side's enclosing names never
+// apply to another side's lines.
+const pairsOf = (content: string): string[] =>
+  [
+    side(content, (block) => block.before),
+    side(content, (block) => block.base),
+    side(content, (block) => block.after),
+  ].flatMap((lines) => parseLines(lines).flatMap((entry) => entry.pairs))
 
 /**
  * Whether `output` gives some name a value that none of before/base/after of
@@ -70,14 +154,8 @@ function namedValues(lines: string[]): string[] {
  * an unrelated one for a rename.
  */
 export function inventsEntries(input: string, output: string): boolean {
-  const known = new Set(
-    [
-      side(input, (block) => block.before),
-      side(input, (block) => block.base),
-      side(input, (block) => block.after),
-    ].flatMap(namedValues),
-  )
-  return namedValues(output.split('\n')).some((entry) => !known.has(entry))
+  const known = new Set(pairsOf(input))
+  return pairsOf(output).some((pair) => !known.has(pair))
 }
 
 /**
@@ -90,33 +168,30 @@ export function dropEntriesRemovedByRepo(
   isJson: boolean,
 ): string {
   const repoNames = new Set(
-    side(content, (block) => block.before).flatMap(definedNames),
+    parseLines(side(content, (block) => block.before)).flatMap(
+      (entry) => entry.declared,
+    ),
   )
 
   return forEachConflictBlock(content, (block, nextLine, preceding) => {
-    const isRemoved = (line: string, otherSide: string[]): boolean => {
-      const key = keyOf(line)
-      return (
-        key !== undefined &&
-        !repoNames.has(entryName(key)) &&
-        otherSide.some((other) => maskVersions(other) === maskVersions(line))
-      )
-    }
-    const base = block.base.filter((line) => !isRemoved(line, block.after))
-    const after = block.after.filter((line) => !isRemoved(line, block.base))
-    const isSame =
-      base.map(normalize).join('\n') === after.map(normalize).join('\n')
-    if (base.length === block.base.length || !isSame) return null
+    if (block.base.length !== block.after.length) return null
 
-    if (!isJson || !endsEnclosure(nextLine)) return block.before
-
-    // The removed entry was the last one, so the line now preceding the
-    // closing bracket must lose its comma.
-    const last = block.before.at(-1)
-    if (last !== undefined) {
-      return [...block.before.slice(0, -1), stripTrailingComma(last)]
+    const entries = parseLines(block.base)
+    let changed = false
+    for (const [i, base] of block.base.entries()) {
+      const after = block.after[i] ?? ''
+      if (normalize(base) === normalize(after)) continue
+      const name = entries[i]?.name
+      if (name === undefined || repoNames.has(name)) return null
+      if (maskVersions(base) !== maskVersions(after)) return null
+      changed = true
     }
-    preceding.push(...preceding.splice(-1).map(stripTrailingComma))
-    return []
+    if (!changed) return null
+
+    const kept = [...block.before]
+    if (isJson && endsEnclosure(nextLine)) {
+      stripLastComma(kept.length > 0 ? kept : preceding)
+    }
+    return kept
   })
 }

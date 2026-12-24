@@ -8,7 +8,7 @@ import {
   forEachConflictBlock,
   SEP_MARKER,
 } from '#conflict-block'
-import { maskVersions, VERSION_TOKEN_RE } from '#keyed-lines'
+import { sameEntry, VERSION_TOKEN_RE } from '#keyed-lines'
 
 // Rejects anything semver.coerce can't represent faithfully instead of
 // comparing a truncated prefix.
@@ -31,14 +31,14 @@ function matchSingleVersion(line: string): string | null {
  * winning line's unrelated content (e.g. a SHA pin next to a version
  * comment) travels with it instead of being reconstructed field-by-field.
  * Returns null when either side isn't a single unambiguous version, or when
- * the lines differ in anything but the version and commit hash (e.g. another
- * dependency's name, a different pin operator).
+ * the lines differ in anything but the version, commit hash, quoting, and
+ * trailing comment (e.g. another dependency's name, a different pin operator).
  */
 function pickNewerLine(before: string, after: string): string | null {
   const beforeVersion = matchSingleVersion(before)
   const afterVersion = matchSingleVersion(after)
   if (beforeVersion === null || afterVersion === null) return null
-  if (maskVersions(before) !== maskVersions(after)) return null
+  if (!sameEntry(before, after)) return null
   return semver.gt(beforeVersion, afterVersion) ? before : after
 }
 
