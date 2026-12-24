@@ -11,9 +11,15 @@ const IDENTITY_KEYS = ['uses', 'repository', 'repo', 'image', 'package', 'name']
 const TRANSPARENT_KEYS = new Set(['with', 'image'])
 
 const OWNER_RE = /__owner_((?:[0-9a-f]{2})+)/
+// Tables that describe the project itself, not a dependency.
+const PROJECT_TABLES = new Set(['package', 'project', 'tool.poetry'])
+// An unquoted YAML key may contain spaces.
+export const KEY_PATTERN = String.raw`"[^"]+"|'[^']+'|[\w./@-]+(?: [\w./@-]+)*`
+
 // The groups are the indentation, the key, and the value without a CR.
-const KEY_RE =
-  /^(\s*(?:- )?)("[^"]+"|'[^']+'|[\w./@-]+)\s*(?::(?=\s|$)|=)\s*([^\r]*)\r?$/
+const KEY_RE = new RegExp(
+  String.raw`^(\s*(?:- )?)(${KEY_PATTERN})\s*(?::(?=\s|$)|=)\s*([^\r]*)\r?$`,
+)
 const HEADER_RE = /^(\[+)([^[\]]+)\]+\s*(?:#.*)?$/
 // A collection, block scalar, anchor, or alias rather than a plain value.
 const NON_SCALAR_RE = /^[[{|>&*]/
@@ -23,6 +29,8 @@ interface Mapping {
   isItem: boolean
   parent: Mapping | undefined
   scalars: Map<string, string>
+  // The top level of a document or one of `PROJECT_TABLES`.
+  isProject: boolean
 }
 
 const scalarOf = (text: string): string =>
@@ -49,8 +57,14 @@ export const releaseKeys = (content: string): string =>
 function ownerOf(mapping: Mapping | undefined): string | undefined {
   for (let m = mapping; m !== undefined; m = m.parent) {
     for (const key of IDENTITY_KEYS) {
+      // The project's own name and repository say nothing about dependencies.
+      if (m.isProject && (key === 'name' || key === 'repository')) continue
       const value = m.scalars.get(key)
       if (value === undefined || value === '') continue
+      // One chart repository serves many charts.
+      if (key === 'repository') {
+        return `${value} ${m.scalars.get('name') ?? ''}`.trim()
+      }
       return REFERENCE_KEYS.has(key) ? referenceName(value) : value
     }
     // A list item without any of them is told apart by what it says first.
@@ -68,8 +82,11 @@ export function ownKeys(content: string): string {
     key: string | undefined,
     isItem: boolean,
     parent?: Mapping,
-  ): Mapping => ({ key, isItem, parent, scalars: new Map() })
-  const root = newMapping(undefined, false)
+    isProject = false,
+  ): Mapping => ({ key, isItem, parent, isProject, scalars: new Map() })
+  const newDocument = (): Mapping =>
+    newMapping(undefined, false, undefined, true)
+  let root = newDocument()
   // `at` is the indentation a mapping opened at, offset by a fraction so that
   // a list item and a key on the same column nest rather than replace.
   let scopes: { at: number; mapping: Mapping }[] = [{ at: -1, mapping: root }]
@@ -84,10 +101,22 @@ export function ownKeys(content: string): string {
     const text = line.trim()
     if (text === '' || text.startsWith('#')) continue
 
+    if (/^---(?:\s|$)/.test(line)) {
+      root = newDocument()
+      scopes = [{ at: -1, mapping: root }]
+      continue
+    }
+
     const header = /^\S/.test(line) ? HEADER_RE.exec(text) : null
     if (header !== null && !(header[2] ?? '').includes(',')) {
-      const key = (header[2] ?? '').replace(/["']/g, '').split('.').at(-1)
-      const table = newMapping(key, header[1] === '[[')
+      const path = (header[2] ?? '').replace(/["']/g, '')
+      const isItem = header[1] === '[['
+      const table = newMapping(
+        path.split('.').at(-1),
+        isItem,
+        undefined,
+        !isItem && PROJECT_TABLES.has(path),
+      )
       scopes = [
         { at: -1, mapping: root },
         { at: -0.5, mapping: table },

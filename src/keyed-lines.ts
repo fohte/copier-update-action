@@ -4,7 +4,7 @@ import {
   stripLastComma,
   stripTrailingComma,
 } from '#conflict-block'
-import { ownerInKey, referenceName } from '#owned-keys'
+import { KEY_PATTERN, ownerInKey, referenceName } from '#owned-keys'
 
 // Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
 // segment count is unbounded so a longer dotted run (e.g. an IP address) is
@@ -13,8 +13,9 @@ export const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g
 const COMMIT_HASH_RE = /\b[0-9a-f]{40,}\b/g
 
 // `key: value`, `key = value`, or a bare `key:` opening a nested block.
-const KEYED_LINE_RE =
-  /^(?:- )?("[^"]+"|'[^']+'|[\w./@-]+)\s*(?::$|[:=]\s*(.+)$)/
+const KEYED_LINE_RE = new RegExp(
+  String.raw`^(?:- )?(${KEY_PATTERN})\s*(?::$|[:=]\s*(.+)$)`,
+)
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
 
 const normalize = (line: string): string => stripTrailingComma(line.trim())
@@ -65,11 +66,12 @@ function entryOf(line: string): LineEntry {
   const match = KEYED_LINE_RE.exec(text)
   if (match === null) return NO_ENTRY
   const key = unquote(match[1] ?? '')
-  const value = stripComment(match[2] ?? '')
-  const owner =
-    key === 'uses' || key === 'image'
-      ? referenceName(value) || undefined
-      : ownerInKey(key)
+  const isReference = key === 'uses' || key === 'image'
+  // The comment after a commit hash tells the version of that hash.
+  const value = isReference ? (match[2] ?? '') : stripComment(match[2] ?? '')
+  const owner = isReference
+    ? referenceName(value) || undefined
+    : ownerInKey(key)
   const name = owner ?? key.replace(/\.version$/, '')
   const declared = owner === undefined ? [...key.split('.'), name] : [owner]
   // These values name an entry too, e.g. the real name of an aliased package.

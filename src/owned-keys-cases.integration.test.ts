@@ -96,6 +96,53 @@ const replaced = (
   expected: entry('bar', '1.0.8'),
 })
 
+// The repository renamed the project; the template bumps its own version.
+const renamed = (
+  entry: (name: string, version: string, license: string) => string[],
+  rest: string[],
+): Versions & { expected: string[] } => ({
+  before: entry('real', '1.0.0', 'mine'),
+  base: entry('tmpl', '1.0.0', 'x'),
+  after: entry('tmpl', '1.1.0', 'theirs'),
+  expected: [...entry('real', '1.1.0', 'mine').slice(0, 3), ...rest],
+})
+
+const manifest = (
+  name: string,
+  version: string,
+  ...rest: string[]
+): string[] => [
+  '{',
+  `  "name": "${name}",`,
+  ...rest,
+  `  "version": "${version}"`,
+  '}',
+]
+
+const tomlProject = (
+  table: string,
+  name: string,
+  version: string,
+): string[] => [`[${table}]`, `name = "${name}"`, `version = "${version}"`]
+
+const documents = (image: string, tag: string): string[] => [
+  `image: ${image}`,
+  `tag: ${tag}`,
+  '---',
+  'image: example/b',
+  'tag: 3.0.0',
+]
+
+const block = (before: string[], base: string[], after: string[]): string[] => [
+  '<<<<<<< before updating',
+  ...before,
+  '||||||| last update',
+  ...base,
+  '=======',
+  ...after,
+  '>>>>>>> after updating',
+]
+
 const cases: Case[] = [
   {
     title: 'keeps the version under `with` of the action the repository uses',
@@ -279,6 +326,128 @@ const cases: Case[] = [
       'foo = "3.7.1"',
       '>>>>>>> after updating',
     ],
+  },
+  {
+    title: 'applies the version bump of a project the repository renamed',
+    file: 'package.json',
+    ...renamed(
+      (name, version, license) => [
+        '{',
+        `  "name": "${name}",`,
+        `  "version": "${version}",`,
+        '  "private": true,',
+        '  "a": 1,',
+        '  "b": 2,',
+        `  "license": "${license}"`,
+        '}',
+      ],
+      [
+        '  "private": true,',
+        '  "a": 1,',
+        '  "b": 2,',
+        ...block(
+          ['  "license": "mine"'],
+          ['  "license": "x"'],
+          ['  "license": "theirs"'],
+        ),
+        '}',
+      ],
+    ),
+  },
+  {
+    title: 'applies the version bump next to the name of a renamed project',
+    file: 'package.json',
+    before: manifest('real', '1.0.0'),
+    base: manifest('tmpl', '1.0.0'),
+    after: manifest('tmpl', '1.1.0'),
+    expected: manifest('real', '1.1.0'),
+  },
+  {
+    title: 'applies the version bump of a project with a repository',
+    file: 'package.json',
+    before: manifest('real', '1.0.0', '  "repository": "example/real",'),
+    base: manifest('tmpl', '1.0.0', '  "repository": "example/tmpl",'),
+    after: manifest('tmpl', '1.1.0', '  "repository": "example/tmpl",'),
+    expected: manifest('real', '1.1.0', '  "repository": "example/real",'),
+  },
+  ...['package', 'project', 'tool.poetry'].map((table) => ({
+    title: `applies the version bump of a renamed [${table}]`,
+    file: 'x.toml',
+    before: tomlProject(table, 'real', '0.1.0'),
+    base: tomlProject(table, 'tmpl', '0.1.0'),
+    after: tomlProject(table, 'tmpl', '0.2.0'),
+    expected: tomlProject(table, 'real', '0.2.0'),
+  })),
+  {
+    title: 'applies the version bump of a renamed Helm chart',
+    file: 'Chart.yaml',
+    before: [
+      'apiVersion: v2',
+      'name: real',
+      'type: application',
+      'version: 0.1.0',
+    ],
+    base: [
+      'apiVersion: v2',
+      'name: tmpl',
+      'type: application',
+      'version: 0.1.0',
+    ],
+    after: [
+      'apiVersion: v2',
+      'name: tmpl',
+      'type: application',
+      'version: 0.2.0',
+    ],
+    expected: [
+      'apiVersion: v2',
+      'name: real',
+      'type: application',
+      'version: 0.2.0',
+    ],
+  },
+  {
+    title: 'keeps the chart that replaced another of the same repository',
+    file: 'Chart.yaml',
+    ...replaced((name, version) => [
+      'dependencies:',
+      `  - name: ${name}`,
+      `    version: ${version}`,
+      '    repository: https://charts.example.com/stable',
+    ]),
+  },
+  {
+    title: 'keeps the tag of an image in an earlier YAML document',
+    file: 'k.yaml',
+    before: documents('example/c', '0.5.0'),
+    base: documents('example/a', '1.0.0'),
+    after: documents('example/a', '1.1.0'),
+    expected: documents('example/c', '0.5.0'),
+  },
+  {
+    title: 'keeps the version under a key with a space',
+    file: 'a.yaml',
+    ...replaced((name, version) => [
+      'tools:',
+      `  ${name} tool:`,
+      `    version: ${version}`,
+    ]),
+  },
+  {
+    title: 'keeps the version comment of the action the repository moved to',
+    file: 'ci.yaml',
+    before: workflow(`      - uses: example/setup-bar@${sha('b')} # v1.2.3`),
+    base: workflow(`      - uses: example/setup-foo@${sha('a')} # v1.2.3`),
+    after: workflow(`      - uses: example/setup-foo@${sha('c')} # v1.3.0`),
+    expected: workflow(`      - uses: example/setup-bar@${sha('b')} # v1.2.3`),
+  },
+  {
+    title: 'bumps the kept dependency next to a removed one',
+    file: 'Cargo.toml',
+    before: ['[dependencies]', 'bar = "1.0.0"'],
+    base: ['[dependencies]', 'foo = "3.6.0"', 'bar = "1.0.0"'],
+    after: ['[dependencies]', 'foo = "3.7.1"', 'bar = "1.1.0"'],
+    expected: ['[dependencies]', 'bar = "1.1.0"'],
   },
 ]
 
