@@ -37,7 +37,8 @@ export function sameEntry(a: string, b: string): boolean {
 }
 
 interface LineEntry {
-  // What the line is an entry of; undefined when the line assigns nothing.
+  // What the line is an entry of; undefined for a blank, comment, or unkeyed
+  // line.
   name: string | undefined
   // Every name the line declares.
   declared: string[]
@@ -118,9 +119,11 @@ export function inventsEntries(sides: string[], output: string): boolean {
 }
 
 /**
- * Resolves conflict blocks where the template only bumped the version of
- * entries whose name the repository's file (`before`) no longer has anywhere.
- * A block with any other template change is left untouched.
+ * Resolves, to the repository's side, conflict blocks where the template only
+ * bumped the version of entries whose name the repository's file (`before`) no
+ * longer has anywhere. Other blocks are left untouched. Pin lines in `content`
+ * and `before` must carry their owner in the key (see `ownKeys`). With
+ * `isJson`, a comma left before a closing bracket is removed.
  */
 export function dropEntriesRemovedByRepo(
   content: string,

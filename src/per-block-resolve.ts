@@ -237,6 +237,11 @@ function resolveStructured(
     return
   }
 
+  if (!sides.fromStages) {
+    core.info(
+      `no index stages matching ${filePath}, rebuilt them from its markers`,
+    )
+  }
   const workPath = join(dir, basename(filePath))
   const merged = mergeSides(dir, owned)
   const written =

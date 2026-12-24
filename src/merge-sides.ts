@@ -70,9 +70,8 @@ function indexSides(filePath: string): Sides | undefined {
   return { before, base, after }
 }
 
-// shortcut: lines outside the markers are already merged, so a name only the
-// repository changed shows its new value in every side; only the index stages
-// have the exact sides.
+// shortcut: lines outside the markers are already merged, so every side shows
+// the merged value there; only the index stages give the exact sides.
 function markerSides(content: string): Sides {
   const side = (pick: (block: ParsedBlock) => string[]): string =>
     forEachConflictBlock(content, pick)
@@ -83,6 +82,11 @@ function markerSides(content: string): Sides {
   }
 }
 
+/** Sides, and whether they are the exact originals. */
+export interface ReadSides extends Sides {
+  fromStages: boolean
+}
+
 /**
  * The three versions `content` was merged from: the index stages when merging
  * them again gives exactly `content`, else what its markers tell.
@@ -91,9 +95,9 @@ export function readMergeSides(
   dir: string,
   filePath: string,
   content: string,
-): Sides {
+): ReadSides {
   const stages = indexSides(filePath)
   return stages !== undefined && mergeSides(dir, stages) === content
-    ? stages
-    : markerSides(content)
+    ? { ...stages, fromStages: true }
+    : { ...markerSides(content), fromStages: false }
 }
