@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.8](https://github.com/fohte/copier-update-action/compare/v0.1.7...v0.1.8) (2026-12-25)
+
+
+### Bug Fixes
+
+* **conflicts:** resolve deps removed in any file ([#102](https://github.com/fohte/copier-update-action/issues/102)) ([de78345](https://github.com/fohte/copier-update-action/commit/de7834591d4c01ad20fc66107196de578b7c6959))
+
+
+### Dependencies
+
+* update dependency semver to v7.8.6 [security] ([#100](https://github.com/fohte/copier-update-action/issues/100)) ([51e4071](https://github.com/fohte/copier-update-action/commit/51e407118c145cbbc30fe44d8cc909ba579ccfc8))
+
 ## [0.1.7](https://github.com/fohte/copier-update-action/compare/v0.1.6...v0.1.7) (2026-12-24)
 
 
