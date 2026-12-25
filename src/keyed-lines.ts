@@ -129,8 +129,9 @@ export function inventsEntries(sides: string[], output: string): boolean {
   return pairsOf(output).some((pair) => !known.has(pair))
 }
 
-// The names of the dependencies pinned differently on two lines, or none when a
-// version outside of them differs too.
+// The names of the dependencies pinned differently on two lines, or none when the
+// lines differ outside their pins, or one of those names does not say what it is
+// the version of.
 function bumpedPins(base: string, after: string): string[] {
   const unpinned = (line: string): string =>
     normalize(line).replace(PIN_RE, '$1')
@@ -145,11 +146,12 @@ function bumpedPins(base: string, after: string): string[] {
   return names.some(isAnonymous) ? [] : names
 }
 
-// Whether a line other than a comment gives `name` any version or tag, such as
-// `name@latest` or `name >= 1`.
+// Whether a line not starting with `#` gives `name` a version or tag, joined to
+// it (`name@latest`, `name[extra]==1`) or by a spaced operator (`name >= 1`,
+// `name ?= 1`).
 function isPinned(content: string, name: string): boolean {
   const re = new RegExp(
-    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:[@:=<>~^](?=\S)|\s*[<>~!=]=)`,
+    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:\[[^\]]*\])?(?:[@:=<>~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]))`,
   )
   return content
     .split('\n')
@@ -171,7 +173,7 @@ export function resolveTemplateBumps(
   content: string,
   before: string,
   isJson: boolean,
-  isStructured = true,
+  isStructured: boolean,
 ): string {
   const repoNames = new Set(
     entriesOf(before).flatMap((entry) => entry.declared),

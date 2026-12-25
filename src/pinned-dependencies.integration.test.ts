@@ -1,10 +1,11 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { mergeSides } from '#merge-sides'
 import { resolveConflicts } from '#per-block-resolve'
 import { MERGIRAF_BIN_PATH } from '#test/mergiraf-bin'
 
@@ -120,6 +121,46 @@ const cases: Case[] = [
     expected: block(['foo >= 1'], ['foo==1.2.3'], ['foo==1.3.0']),
   },
   {
+    title: 'keeps the conflict for a spaced comparison',
+    file: 'requirements.txt',
+    before: ['foo > 1'],
+    base: ['foo==1.2.3'],
+    after: ['foo==1.3.0'],
+    expected: block(['foo > 1'], ['foo==1.2.3'], ['foo==1.3.0']),
+  },
+  {
+    title: 'keeps the conflict for a dependency given extras',
+    file: 'setup.sh',
+    before: ['pip install foo[bar]==1.2.3'],
+    base: ['pip install foo==1.2.3'],
+    after: ['pip install foo==1.3.0'],
+    expected: block(
+      ['pip install foo[bar]==1.2.3'],
+      ['pip install foo==1.2.3'],
+      ['pip install foo==1.3.0'],
+    ),
+  },
+  {
+    title: 'does not count a comment as pinning the dependency',
+    file: 'Dockerfile',
+    before: ['FROM base', '# was foo@1.2.3'],
+    base: ['FROM base', install('1.2.3')],
+    after: ['FROM base', install('1.3.0')],
+    expected: ['FROM base', '# was foo@1.2.3'],
+  },
+  {
+    title: 'keeps the conflict when one of two bumped dependencies remains',
+    file: 'setup.sh',
+    before: ['npm i -g bar@2.0.0'],
+    base: ['npm i -g foo@1.0.0 bar@2.0.0'],
+    after: ['npm i -g foo@1.1.0 bar@2.1.0'],
+    expected: block(
+      ['npm i -g bar@2.0.0'],
+      ['npm i -g foo@1.0.0 bar@2.0.0'],
+      ['npm i -g foo@1.1.0 bar@2.1.0'],
+    ),
+  },
+  {
     title: 'keeps a removed commit hash removed',
     file: 'Dockerfile',
     before: ['FROM base'],
@@ -196,24 +237,13 @@ describe('resolveConflicts (real mergiraf binary) — pinned dependencies', () =
     execFileSync('git', args, { cwd: tmpDir, encoding: 'utf8', input })
 
   it.each(cases)('$title', async ({ file, before, base, after, expected }) => {
-    for (const [name, lines] of Object.entries({ before, base, after })) {
-      writeFileSync(join(tmpDir, name), text(lines))
-    }
-    // git merge-file exits with the number of conflicts, so the status is not
-    // an error.
-    const merged = spawnSync(
-      'git',
-      [
-        'merge-file',
-        '-p',
-        '--diff3',
-        ...['-L', 'before updating', '-L', 'last update'],
-        ...['-L', 'after updating', 'before', 'base', 'after'],
-      ],
-      { cwd: tmpDir, encoding: 'utf8' },
-    ).stdout
     const path = join(tmpDir, file)
-    writeFileSync(path, merged)
+    const merged = mergeSides(tmpDir, {
+      before: text(before),
+      base: text(base),
+      after: text(after),
+    })
+    writeFileSync(path, merged ?? '')
     // Records the versions as index stages, as copier does.
     git(['init', '-q'])
     const entries = [base, before, after].map((lines, i) => {

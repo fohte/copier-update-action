@@ -14,9 +14,9 @@ baz = "1.0.0"
 >>>>>>> after updating
 `
 
-    expect(resolveTemplateBumps(input, '[dependencies]\n', false)).toEqual(
-      input,
-    )
+    expect(
+      resolveTemplateBumps(input, '[dependencies]\n', false, true),
+    ).toEqual(input)
   })
 
   it('keeps the block when one line is bumped to two different versions', () => {
@@ -33,7 +33,7 @@ foo = "3.8.0"
 >>>>>>> after updating
 `
 
-    expect(resolveTemplateBumps(input, input, false)).toEqual(input)
+    expect(resolveTemplateBumps(input, input, false, true)).toEqual(input)
   })
 
   it('does not take a command line the repository edited for a removed entry', () => {
@@ -48,7 +48,12 @@ foo = "3.8.0"
 `
 
     expect(
-      resolveTemplateBumps(input, 'run: |\n  gmake all VERSION=1.0.0\n', false),
+      resolveTemplateBumps(
+        input,
+        'run: |\n  gmake all VERSION=1.0.0\n',
+        false,
+        true,
+      ),
     ).toEqual(input)
   })
 })
