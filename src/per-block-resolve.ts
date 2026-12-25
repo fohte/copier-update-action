@@ -68,7 +68,7 @@ function applyResolver(
 }
 
 // Runs every stage on `filePath`, whose content is `input`. `sides` are what it
-// was merged from, given for structured files only.
+// was merged from, given when it has conflicts.
 function runStages(
   filePath: string,
   input: string,
@@ -117,8 +117,10 @@ function runStages(
     return
   }
   let content = readResult.value
+  const isStructured = STRUCTURED_FILE_RE.test(filePath)
 
   if (
+    isStructured &&
     sides !== undefined &&
     inventsEntries([sides.before, sides.base, sides.after], content)
   ) {
@@ -160,6 +162,7 @@ function runStages(
           current,
           sides.before,
           JSON_FILE_RE.test(filePath),
+          isStructured,
         ),
       'the version bumps of a block, keeping removed entries removed',
     )
@@ -273,7 +276,7 @@ function resolveFile(filePath: string, mergirafBin: string): void {
   }
   const input = inputResult.value
 
-  if (!STRUCTURED_FILE_RE.test(filePath) || !CONFLICT_MARKER_RE.test(input)) {
+  if (!CONFLICT_MARKER_RE.test(input)) {
     runStages(filePath, input, mergirafBin, undefined)
     return
   }
@@ -282,7 +285,12 @@ function resolveFile(filePath: string, mergirafBin: string): void {
     core.warning(`failed to make a scratch directory, leaving ${filePath}`)
     return
   }
-  resolveStructured(dir.value, filePath, input, mergirafBin)
+  if (STRUCTURED_FILE_RE.test(filePath)) {
+    resolveStructured(dir.value, filePath, input, mergirafBin)
+  } else {
+    const sides = readMergeSides(dir.value, filePath, input)
+    runStages(filePath, input, mergirafBin, sides)
+  }
   const removed = removeScratchDir(dir.value)
   if (removed.isErr()) {
     core.warning(`failed to remove ${dir.value}`)

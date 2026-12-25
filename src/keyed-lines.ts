@@ -10,6 +10,7 @@ import {
   PIN_KEYS,
   REFERENCE_KEYS,
   referenceName,
+  releaseKeys,
 } from '#owned-keys'
 
 // Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
@@ -23,6 +24,11 @@ const KEYED_LINE_RE = new RegExp(
   String.raw`^(?:- )?(${KEY_PATTERN})\s*(?::$|[:=]\s*(.+)$)`,
 )
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
+// A name and a version written together, e.g. `name@1.2.3`, `name==1.2.3`,
+// `NAME_VERSION=1.2.3`, or `host:5000/name:1.2.3-slim@sha256:...`. The groups are
+// the name with what joins it to the version, and the name alone.
+const PIN_RE =
+  /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|(?:sha256:)?[0-9a-f]{40,})/g
 
 const normalize = (line: string): string => stripTrailingComma(line.trim())
 const unquote = (text: string): string => text.replace(/["']/g, '').trim()
@@ -123,23 +129,66 @@ export function inventsEntries(sides: string[], output: string): boolean {
   return pairsOf(output).some((pair) => !known.has(pair))
 }
 
+// The names of the dependencies pinned differently on two lines, or none when a
+// version outside of them differs too.
+function bumpedPins(base: string, after: string): string[] {
+  const unpinned = (line: string): string =>
+    normalize(line).replace(PIN_RE, '$1')
+  if (unpinned(base) !== unpinned(after)) return []
+  const bumped = [...after.matchAll(PIN_RE)]
+  const names = [...base.matchAll(PIN_RE)]
+    .filter(([pin], i) => pin !== bumped[i]?.[0])
+    .map((match) => match[2] ?? '')
+  // `--version=1.0.0` does not tell what it is the version of.
+  const isAnonymous = (name: string): boolean =>
+    PIN_KEYS.has(releaseKeys(name).replace(/^-+/, '').toLowerCase())
+  return names.some(isAnonymous) ? [] : names
+}
+
+// Whether a line other than a comment gives `name` any version or tag, such as
+// `name@latest` or `name >= 1`.
+function isPinned(content: string, name: string): boolean {
+  const re = new RegExp(
+    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:[@:=<>~^](?=\S)|\s*[<>~!=]=)`,
+  )
+  return content
+    .split('\n')
+    .some((line) => !line.trimStart().startsWith('#') && re.test(line))
+}
+
 /**
  * Resolves conflict blocks where the template only bumped versions, and the
- * repository left each bumped line as it was or removed its entry: the former
- * take the bump and the latter stay removed. An entry is removed only when its
- * name is nowhere in the repository's file (`before`). Other blocks are left
- * untouched. Pin lines in `content` and `before` must carry their owner in the
- * key (see `ownKeys`). With `isJson`, a comma left before a closing bracket is
+ * repository left each bumped line as it was or removed what was bumped: the
+ * former take the bump and the latter stay removed. A dependency written with its
+ * version (`name@1.2.3`) is removed when the repository's file (`before`) pins
+ * that name nowhere. With `isStructured`, the entry of a `key: value` line is
+ * also removed when its name is nowhere in `before`, and pin lines in `content`
+ * and `before` must carry their owner in the key (see `ownKeys`). Other blocks
+ * are left untouched. With `isJson`, a comma left before a closing bracket is
  * removed.
  */
 export function resolveTemplateBumps(
   content: string,
   before: string,
   isJson: boolean,
+  isStructured = true,
 ): string {
   const repoNames = new Set(
     entriesOf(before).flatMap((entry) => entry.declared),
   )
+  // Whether the repository still has what differs between the two lines;
+  // undefined when that has no name.
+  const isInRepo = (base: string, after: string): boolean | undefined => {
+    const name = isStructured ? entryOf(base).name : undefined
+    const pins = bumpedPins(base, after)
+    if (pins.length === 0) {
+      return name === undefined ? undefined : repoNames.has(name)
+    }
+    return (
+      (name === undefined || repoNames.has(name)) &&
+      pins.some((pin) => isPinned(before, pin))
+    )
+  }
 
   return forEachConflictBlock(content, (block, nextLine, preceding) => {
     if (block.base.length !== block.after.length) return null
@@ -150,9 +199,9 @@ export function resolveTemplateBumps(
       const after = block.after[i] ?? ''
       const [from, to] = [normalize(base), normalize(after)]
       if (from === to) continue
-      const { name } = entryOf(base)
-      if (name === undefined) return null
-      if (repoNames.has(name) && !untouched.has(from)) return null
+      const inRepo = isInRepo(base, after)
+      if (inRepo === undefined) return null
+      if (inRepo && !untouched.has(from)) return null
       if (maskVersions(base) !== maskVersions(after)) return null
       if ((bumps.get(from) ?? to) !== to) return null
       bumps.set(from, to)
