@@ -101251,6 +101251,10 @@ function saveCacheV2(paths_1, key_1, options_1) {
     });
 }
 //# sourceMappingURL=cache.js.map
+;// CONCATENATED MODULE: ./src/mergiraf-version.ts
+// renovate: datasource=github-releases depName=mergiraf/mergiraf
+const MERGIRAF_VERSION = 'v0.17.0';
+
 ;// CONCATENATED MODULE: ./src/mergiraf.ts
 
 
@@ -101258,28 +101262,29 @@ function saveCacheV2(paths_1, key_1, options_1) {
 
 
 
-// renovate: datasource=github-releases depName=mergiraf/mergiraf
-const MERGIRAF_VERSION = 'v0.17.0';
+
 const ASSET = 'mergiraf_x86_64-unknown-linux-gnu.tar.gz';
 function describeCaught(caught) {
     return caught instanceof Error ? caught.message : String(caught);
 }
+function warnCacheFailure(message, caught) {
+    warning(`mergiraf: ${message}: ${describeCaught(caught)}`);
+}
 // The cache service can throw (e.g. a transient service outage); caching is
 // an optimization, so any failure here must fall back to a normal download
 // rather than failing the whole action.
-async function warnOnCacheFailure(promise, failureMessage) {
-    const result = await index_cjs/* ResultAsync */.EN.fromPromise(promise, (caught) => caught);
-    if (result.isErr()) {
-        warning(`mergiraf: ${failureMessage}: ${describeCaught(result.error)}`);
-    }
-    return result;
-}
 async function restoreMergirafCache(binPath, cacheKey) {
-    const result = await warnOnCacheFailure(restoreCache([binPath], cacheKey), 'failed to restore cache, falling back to download');
-    return result.isOk() && result.value !== undefined;
+    const result = await index_cjs/* ResultAsync */.EN.fromPromise(restoreCache([binPath], cacheKey), (caught) => caught);
+    return result.match((value) => value !== undefined, (caught) => {
+        warnCacheFailure('failed to restore cache, falling back to download', caught);
+        return false;
+    });
 }
 async function saveMergirafCache(binPath, cacheKey) {
-    await warnOnCacheFailure(cache_saveCache([binPath], cacheKey), 'failed to save cache');
+    const result = await index_cjs/* ResultAsync */.EN.fromPromise(cache_saveCache([binPath], cacheKey), (caught) => caught);
+    result.match(() => undefined, (caught) => {
+        warnCacheFailure('failed to save cache', caught);
+    });
 }
 async function installMergiraf(exec) {
     if (process.platform !== 'linux' || process.arch !== 'x64') {
@@ -101324,6 +101329,33 @@ const BEFORE_MARKER = '<<<<<<< before updating';
 const BASE_MARKER = '||||||| last update';
 const SEP_MARKER = '=======';
 const AFTER_MARKER = '>>>>>>> after updating';
+const stripTrailingComma = (line) => line.replace(/,\s*$/, '');
+// Whether the enclosing object/array ends right after the block, in which
+// case the block's last line must not end with a comma.
+function endsEnclosure(nextLine) {
+    if (nextLine === undefined)
+        return true;
+    const trimmed = nextLine.trim();
+    return trimmed.startsWith('}') || trimmed.startsWith(']');
+}
+// Strips the comma of the last line, on every side when `lines` ends in a
+// conflict block.
+function stripLastComma(lines) {
+    const stripAt = (i) => {
+        const line = lines[i];
+        if (line !== undefined)
+            lines[i] = stripTrailingComma(line);
+    };
+    if (lines.at(-1) !== AFTER_MARKER) {
+        stripAt(lines.length - 1);
+        return;
+    }
+    const sideEnds = [BASE_MARKER, SEP_MARKER, AFTER_MARKER];
+    for (let i = lines.lastIndexOf(BEFORE_MARKER); i < lines.length; i++) {
+        if (sideEnds.includes(lines[i] ?? ''))
+            stripAt(i - 1);
+    }
+}
 function takeUntil(lines, start, marker) {
     const taken = [];
     let i = start;
@@ -101358,7 +101390,8 @@ function readBlock(lines, start) {
 }
 // Shared scan for callers that resolve each `<<<<<<< before updating` ...
 // `>>>>>>> after updating` block independently: walks the file line by line,
-// hands each parsed block (plus the line immediately following it) to
+// hands each parsed block (plus the line immediately following it and the
+// output lines so far, which it may rewrite) to
 // `resolve`, and splices in its return value — or, when `resolve` returns
 // null (block left unresolved) or the block fails to parse, the original
 // marker text verbatim. Also normalizes CRLF to LF for the scan and restores
@@ -101385,7 +101418,7 @@ function forEachConflictBlock(content, resolve) {
             i++;
             continue;
         }
-        output.push(...(resolve(block, lines[block.nextIndex]) ?? [
+        output.push(...(resolve(block, lines[block.nextIndex], output) ?? [
             BEFORE_MARKER,
             ...block.before,
             BASE_MARKER,
@@ -101457,10 +101490,6 @@ function entriesEqual(a, b) {
         return a === b;
     return deepEqual(a.value, b.value);
 }
-// ponytail: after-only keys are appended at the end rather than at their
-// true relative position in `after`; upgrade to a proper LCS-based key-order
-// merge (like resolveBlockLines's diffArrays approach) if template-inserted
-// keys ever need to land at a specific position instead of the end.
 function orderedKeys(beforeMap, afterMap) {
     const keys = [...beforeMap.keys()];
     const seen = new Set(keys);
@@ -101490,21 +101519,12 @@ function resolveKey(base, before, after) {
     }
     return { kind: 'conflict' };
 }
-// Kept lines always get their comma forced on push (see the 'keep' branch
-// below); only the last line of a fully-resolved block gets its comma
-// corrected against what follows the block in the file, stripped if the
-// block is immediately followed by an object/array close.
-function endsEnclosure(nextLine) {
-    if (nextLine === undefined)
-        return true;
-    const trimmed = nextLine.trim();
-    return trimmed.startsWith('}') || trimmed.startsWith(']');
-}
-function withTrailingComma(line, want) {
-    const stripped = line.replace(/,\s*$/, '');
-    return want ? `${stripped},` : stripped;
-}
-function resolveBlock(before, base, after, nextLine) {
+const withTrailingComma = (line) => `${stripTrailingComma(line)},`;
+// Whether the input had a comma on this entry as its side's last line
+// (vacuously true for an absent entry), so that comma is to be preserved.
+const endedItsSide = (entry, side) => entry === undefined ||
+    (entry.line === side.at(-1) && entry.line.trimEnd().endsWith(','));
+function resolveBlock(before, base, after, nextLine, preceding) {
     const beforeMap = parseKeyLines(before);
     if (beforeMap === null)
         return null;
@@ -101515,33 +101535,42 @@ function resolveBlock(before, base, after, nextLine) {
     if (afterMap === null)
         return null;
     const output = [];
-    let hasConflict = false;
+    // Whether the output ends with a conflict block whose commas are to be left
+    // as the input had them.
+    let keepsCommas = false;
     for (const key of orderedKeys(beforeMap, afterMap)) {
         const beforeEntry = beforeMap.get(key);
         const baseEntry = baseMap.get(key);
         const afterEntry = afterMap.get(key);
         const resolution = resolveKey(baseEntry, beforeEntry, afterEntry);
         if (resolution.kind === 'keep') {
-            output.push(withTrailingComma(resolution.line, true));
+            output.push(withTrailingComma(resolution.line));
+            keepsCommas = false;
         }
         else if (resolution.kind === 'conflict') {
-            hasConflict = true;
+            keepsCommas =
+                endedItsSide(beforeEntry, before) &&
+                    endedItsSide(baseEntry, base) &&
+                    endedItsSide(afterEntry, after);
             output.push(BEFORE_MARKER);
-            if (beforeEntry !== undefined)
-                output.push(beforeEntry.line);
+            if (beforeEntry !== undefined) {
+                output.push(withTrailingComma(beforeEntry.line));
+            }
             output.push(BASE_MARKER);
-            if (baseEntry !== undefined)
-                output.push(baseEntry.line);
+            if (baseEntry !== undefined) {
+                output.push(withTrailingComma(baseEntry.line));
+            }
             output.push(SEP_MARKER);
-            if (afterEntry !== undefined)
-                output.push(afterEntry.line);
+            if (afterEntry !== undefined) {
+                output.push(withTrailingComma(afterEntry.line));
+            }
             output.push(AFTER_MARKER);
         }
     }
-    const lastIndex = output.length - 1;
-    const lastLine = output[lastIndex];
-    if (!hasConflict && lastLine !== undefined) {
-        output[lastIndex] = withTrailingComma(lastLine, !endsEnclosure(nextLine));
+    // Drop the comma forced above when the enclosing object closes right after,
+    // unless the input itself had it on the final conflict block.
+    if (endsEnclosure(nextLine) && !keepsCommas) {
+        stripLastComma(output.length > 0 ? output : preceding);
     }
     return output;
 }
@@ -101555,7 +101584,352 @@ function resolveBlock(before, base, after, nextLine) {
  * values) are left untouched.
  */
 function resolveJsonKeyConflicts(content) {
-    return forEachConflictBlock(content, (block, nextLine) => resolveBlock(block.before, block.base, block.after, nextLine));
+    return forEachConflictBlock(content, (block, nextLine, preceding) => resolveBlock(block.before, block.base, block.after, nextLine, preceding));
+}
+
+;// CONCATENATED MODULE: ./src/owned-keys.ts
+// Writes the owner of a pin line into its key (`version` under `name: foo`
+// becomes a key that says `foo`), so that every merge stage can compare lines
+// one by one without knowing what surrounds them.
+const PIN_KEYS = new Set(['version', 'tag', 'rev', 'ref']);
+// Their values carry a ref or tag that is not part of the name.
+const REFERENCE_KEYS = new Set(['uses', 'image']);
+// Keys whose value names their mapping, in priority order.
+const IDENTITY_KEYS = ['uses', 'repository', 'repo', 'image', 'package', 'name'];
+// Keys that say nothing about what their children belong to.
+const TRANSPARENT_KEYS = new Set(['with', 'image']);
+const OWNER_RE = /__owner_((?:[0-9a-f]{2})+)/;
+// Tables that describe the project itself, not a dependency.
+const PROJECT_TABLES = new Set([
+    'package',
+    'project',
+    'tool.poetry',
+    'workspace.package',
+]);
+// An unquoted YAML key may contain spaces. A space-separated run before `=` is
+// a command line, not a key.
+const KEY_PATTERN = String.raw `"[^"]+"|'[^']+'|(?:[\w./@-]+ )*[\w./@-]+(?=\s*:)|[\w./@-]+`;
+// The groups are the indentation, the key, and the value without a CR.
+const KEY_RE = new RegExp(String.raw `^(\s*(?:- )?)(${KEY_PATTERN})\s*(?::(?=\s|$)|=)\s*([^\r]*)\r?$`);
+const HEADER_RE = /^(\[+)([^[\]]+)\]+\s*(?:#.*)?$/;
+// A collection, block scalar, anchor, or alias rather than a plain value.
+const NON_SCALAR_RE = /^[[{|>&*]/;
+const scalarOf = (text) => text
+    .replace(/\s+#.*$/, '')
+    .replace(/,\s*$/, '')
+    .replace(/["']/g, '')
+    .trim();
+/** An action or image reference without its ref, tag, or digest. */
+const referenceName = (value) => scalarOf(value)
+    .replace(/@.*$/, '')
+    .replace(/:[^/:]*$/, '');
+function ownerInKey(key) {
+    const hex = OWNER_RE.exec(key)?.[1];
+    return hex === undefined ? undefined : Buffer.from(hex, 'hex').toString();
+}
+const releaseKeys = (content) => content.replace(new RegExp(OWNER_RE, 'g'), '');
+function ownerOf(mapping) {
+    for (let m = mapping; m !== undefined; m = m.parent) {
+        for (const key of IDENTITY_KEYS) {
+            // The project's own name and repository say nothing about dependencies.
+            if (m.isProject && (key === 'name' || key === 'repository'))
+                continue;
+            const value = m.scalars.get(key);
+            if (value === undefined || value === '')
+                continue;
+            // One chart repository serves many charts.
+            if (key === 'repository') {
+                return `${value} ${m.scalars.get('name') ?? ''}`.trim();
+            }
+            return REFERENCE_KEYS.has(key) ? referenceName(value) : value;
+        }
+        // A list item without any of them is told apart by what it says first.
+        if (m.isItem) {
+            for (const [key, value] of m.scalars)
+                if (!PIN_KEYS.has(key))
+                    return value;
+        }
+        if (m.key !== undefined && !TRANSPARENT_KEYS.has(m.key))
+            return m.key;
+    }
+    return undefined;
+}
+function ownKeys(content) {
+    const lines = content.split('\n');
+    const newMapping = (key, isItem, parent, isProject = false) => ({ key, isItem, parent, isProject, scalars: new Map() });
+    const newDocument = () => newMapping(undefined, false, undefined, true);
+    let root = newDocument();
+    // `at` is the indentation a mapping opened at, offset by a fraction so that
+    // a list item and a key on the same column nest rather than replace.
+    let scopes = [{ at: -1, mapping: root }];
+    const top = () => scopes.at(-1)?.mapping ?? root;
+    const popTo = (at) => {
+        while (scopes.length > 1 && (scopes.at(-1)?.at ?? -1) >= at)
+            scopes.pop();
+    };
+    // An owner can be declared below the pin, so pins are rewritten afterwards.
+    const pins = [];
+    for (const [i, line] of lines.entries()) {
+        const text = line.trim();
+        if (text === '' || text.startsWith('#'))
+            continue;
+        if (/^---(?:\s|$)/.test(line)) {
+            root = newDocument();
+            scopes = [{ at: -1, mapping: root }];
+            continue;
+        }
+        const header = /^\S/.test(line) ? HEADER_RE.exec(text) : null;
+        if (header !== null && !(header[2] ?? '').includes(',')) {
+            const path = (header[2] ?? '').replace(/["']/g, '');
+            const isItem = header[1] === '[[';
+            const table = newMapping(path.split('.').at(-1), isItem, undefined, !isItem && PROJECT_TABLES.has(path));
+            scopes = [
+                { at: -1, mapping: root },
+                { at: -0.5, mapping: table },
+            ];
+            continue;
+        }
+        let indent = line.length - line.trimStart().length;
+        if (text.startsWith('- ') || text === '-' || text === '{') {
+            popTo(indent + 0.75);
+            // The brace opening a JSON document is the root, not a list element.
+            if (!(text === '{' && scopes.length === 1)) {
+                const item = newMapping(undefined, true, top());
+                scopes.push({ at: indent + 0.75, mapping: item });
+            }
+            if (text === '{' || text === '-')
+                continue;
+            indent += 2;
+        }
+        const match = KEY_RE.exec(line);
+        if (match === null)
+            continue;
+        popTo(indent);
+        const key = (match[2] ?? '').replace(/["']/g, '');
+        const value = match[3] ?? '';
+        const mapping = top();
+        if (value !== '' && !NON_SCALAR_RE.test(value)) {
+            mapping.scalars.set(key, scalarOf(value));
+        }
+        if (PIN_KEYS.has(key))
+            pins.push({ line: i, mapping });
+        scopes.push({ at: indent + 0.5, mapping: newMapping(key, false, mapping) });
+    }
+    for (const { line, mapping } of pins) {
+        const match = KEY_RE.exec(lines[line] ?? '');
+        if (match === null)
+            continue;
+        const [, head = '', key = '', value = ''] = match;
+        if (scalarOf(value) === '' || NON_SCALAR_RE.test(value))
+            continue;
+        const owner = ownerOf(mapping);
+        if (owner === undefined || owner === '')
+            continue;
+        const hex = Buffer.from(owner).toString('hex');
+        // The suffix goes inside the quotes of a quoted key.
+        const end = head.length + key.length - (/["']$/.test(key) ? 1 : 0);
+        const text = lines[line] ?? '';
+        lines[line] = `${text.slice(0, end)}__owner_${hex}${text.slice(end)}`;
+    }
+    return lines.join('\n');
+}
+
+;// CONCATENATED MODULE: ./src/keyed-lines.ts
+
+
+// Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
+// segment count is unbounded so a longer dotted run (e.g. an IP address) is
+// captured whole rather than silently truncated to its first 3 segments.
+const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g;
+const COMMIT_HASH_RE = /\b[0-9a-f]{40,}\b/g;
+// `key: value`, `key = value`, or a bare `key:` opening a nested block.
+const KEYED_LINE_RE = new RegExp(String.raw `^(?:- )?(${KEY_PATTERN})\s*(?::$|[:=]\s*(.+)$)`);
+const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/;
+const normalize = (line) => stripTrailingComma(line.trim());
+const unquote = (text) => text.replace(/["']/g, '').trim();
+const stripComment = (text) => text.replace(/\s+#.*$/, '');
+const maskVersions = (line) => normalize(line)
+    .replace(COMMIT_HASH_RE, '<hash>')
+    .replace(VERSION_TOKEN_RE, '<version>');
+/**
+ * Whether two lines differ in nothing but versions and commit hashes, ignoring
+ * indentation, trailing commas, quoting, and trailing comments.
+ */
+function sameEntry(a, b) {
+    const comparable = (line) => unquote(stripComment(maskVersions(line)));
+    return comparable(a) === comparable(b);
+}
+const NO_ENTRY = { name: undefined, declared: [], pairs: [] };
+// Expects the keys of pin lines to carry their owner (see `ownKeys`).
+function entryOf(line) {
+    const text = normalize(line);
+    if (text === '' || text.startsWith('#'))
+        return NO_ENTRY;
+    const header = /^\S/.test(line) ? TABLE_HEADER_RE.exec(text)?.[1] : undefined;
+    if (header !== undefined && !header.includes(',')) {
+        const path = unquote(header).split('.');
+        return { name: path.at(-1), declared: path, pairs: [] };
+    }
+    const match = KEYED_LINE_RE.exec(text);
+    if (match === null)
+        return NO_ENTRY;
+    const key = unquote(match[1] ?? '');
+    const isReference = REFERENCE_KEYS.has(key);
+    // The comment after a commit hash tells the version of that hash.
+    const value = isReference ? (match[2] ?? '') : stripComment(match[2] ?? '');
+    const owner = isReference
+        ? referenceName(value) || undefined
+        : ownerInKey(key);
+    const name = owner ?? key.replace(/\.version$/, '');
+    const declared = owner === undefined ? [...key.split('.'), name] : [owner];
+    // These values name an entry too, e.g. the real name of an aliased package.
+    if (/^(?:name|repo|repository|package)$/.test(key)) {
+        declared.push(unquote(value));
+    }
+    if (!/^[[{]/.test(value)) {
+        const pairs = value === '' ? [] : [`${key} ${unquote(value)}`];
+        return { name, declared, pairs };
+    }
+    // Arrays and inline tables can be recombined from several sides, so their
+    // elements are paired one by one.
+    const pairs = value
+        .split(/[[\]{},]/)
+        .map((element) => element.trim())
+        .filter((element) => element !== '')
+        .map((element) => {
+        const inner = value.startsWith('{') ? KEYED_LINE_RE.exec(element) : null;
+        if (inner === null)
+            return `${key} ${unquote(element)}`;
+        const innerKey = unquote(inner[1] ?? '');
+        const innerValue = unquote(inner[2] ?? '');
+        declared.push(innerKey);
+        if (innerKey === 'package')
+            declared.push(innerValue);
+        return PIN_KEYS.has(innerKey)
+            ? `${key}.${innerKey} ${innerValue}`
+            : `${innerKey} ${innerValue}`;
+    });
+    return { name, declared, pairs };
+}
+const entriesOf = (content) => content.split('\n').map(entryOf);
+const pairsOf = (content) => entriesOf(content).flatMap((entry) => entry.pairs);
+/**
+ * Whether `output` has a key with a value that none of `sides` gives it, which
+ * happens when a merger mistakes a removed entry and an unrelated one for a
+ * rename.
+ */
+function inventsEntries(sides, output) {
+    const known = new Set(sides.flatMap(pairsOf));
+    return pairsOf(output).some((pair) => !known.has(pair));
+}
+/**
+ * Resolves conflict blocks where the template only bumped versions, and the
+ * repository left each bumped line as it was or removed its entry: the former
+ * take the bump and the latter stay removed. An entry is removed only when its
+ * name is nowhere in the repository's file (`before`). Other blocks are left
+ * untouched. Pin lines in `content` and `before` must carry their owner in the
+ * key (see `ownKeys`). With `isJson`, a comma left before a closing bracket is
+ * removed.
+ */
+function resolveTemplateBumps(content, before, isJson) {
+    const repoNames = new Set(entriesOf(before).flatMap((entry) => entry.declared));
+    return forEachConflictBlock(content, (block, nextLine, preceding) => {
+        if (block.base.length !== block.after.length)
+            return null;
+        const untouched = new Set(block.before.map(normalize));
+        const bumps = new Map();
+        for (const [i, base] of block.base.entries()) {
+            const after = block.after[i] ?? '';
+            const [from, to] = [normalize(base), normalize(after)];
+            if (from === to)
+                continue;
+            const { name } = entryOf(base);
+            if (name === undefined)
+                return null;
+            if (repoNames.has(name) && !untouched.has(from))
+                return null;
+            if (maskVersions(base) !== maskVersions(after))
+                return null;
+            if ((bumps.get(from) ?? to) !== to)
+                return null;
+            bumps.set(from, to);
+        }
+        if (bumps.size === 0)
+            return null;
+        const kept = block.before.map((line) => {
+            const from = normalize(line);
+            const to = bumps.get(from);
+            return to === undefined ? line : line.replace(from, () => to);
+        });
+        if (isJson && endsEnclosure(nextLine)) {
+            stripLastComma(kept.length > 0 ? kept : preceding);
+        }
+        return kept;
+    });
+}
+
+;// CONCATENATED MODULE: ./src/merge-sides.ts
+
+
+
+
+
+const writeSides = index_cjs/* Result */.Q7.fromThrowable((dir, sides) => {
+    (0,external_node_fs_namespaceObject.writeFileSync)((0,external_node_path_namespaceObject.join)(dir, 'before'), sides.before);
+    (0,external_node_fs_namespaceObject.writeFileSync)((0,external_node_path_namespaceObject.join)(dir, 'base'), sides.base);
+    (0,external_node_fs_namespaceObject.writeFileSync)((0,external_node_path_namespaceObject.join)(dir, 'after'), sides.after);
+}, (caught) => caught);
+/**
+ * Merges the sides the way copier does, using `dir` for scratch files. Returns
+ * undefined when git cannot merge them.
+ */
+function mergeSides(dir, sides) {
+    const written = writeSides(dir, sides);
+    if (written.isErr())
+        return undefined;
+    const { status, stdout } = (0,external_node_child_process_namespaceObject.spawnSync)('git', [
+        'merge-file',
+        '-p',
+        '--diff3',
+        ...['-L', BEFORE_MARKER.slice(8), '-L', BASE_MARKER.slice(8)],
+        ...['-L', AFTER_MARKER.slice(8), 'before', 'base', 'after'],
+    ], { cwd: dir, encoding: 'utf8', maxBuffer: Infinity });
+    // git merge-file exits with the number of conflicts, and 255 on failure.
+    return status !== null && status < 128 ? stdout : undefined;
+}
+// copier records the three versions of a conflicted file as index stages.
+function indexStage(filePath, stage) {
+    const { status, stdout } = (0,external_node_child_process_namespaceObject.spawnSync)('git', ['cat-file', 'blob', `:${String(stage)}:./${(0,external_node_path_namespaceObject.basename)(filePath)}`], { cwd: (0,external_node_path_namespaceObject.dirname)(filePath), encoding: 'utf8', maxBuffer: Infinity });
+    return status === 0 ? stdout : undefined;
+}
+function indexSides(filePath) {
+    const before = indexStage(filePath, 2);
+    const base = indexStage(filePath, 1);
+    const after = indexStage(filePath, 3);
+    if (before === undefined || base === undefined || after === undefined) {
+        return undefined;
+    }
+    return { before, base, after };
+}
+// shortcut: lines outside the markers are already merged, so every side shows
+// the merged value there; only the index stages give the exact sides.
+function markerSides(content) {
+    const side = (pick) => forEachConflictBlock(content, pick);
+    return {
+        before: side((block) => block.before),
+        base: side((block) => block.base),
+        after: side((block) => block.after),
+    };
+}
+/**
+ * The three versions `content` was merged from: the index stages when merging
+ * them again gives exactly `content`, else what its markers tell.
+ */
+function readMergeSides(dir, filePath, content) {
+    const stages = indexSides(filePath);
+    return stages !== undefined && mergeSides(dir, stages) === content
+        ? { ...stages, fromStages: true }
+        : { ...markerSides(content), fromStages: false };
 }
 
 ;// CONCATENATED MODULE: ./node_modules/.pnpm/diff@9.0.0/node_modules/diff/libesm/diff/base.js
@@ -101835,57 +102209,39 @@ function diffArrays(oldArr, newArr, options) {
 
 
 
-// Matches version-like tokens (e.g. `2.0.0`, `v6.0.2`, `2026.6.11`). The
-// segment count is unbounded so a longer dotted run (e.g. an IP address) is
-// captured whole rather than silently truncated to its first 3 segments;
-// MAX_SEGMENTS_RE below then rejects anything semver.coerce can't represent
-// faithfully instead of comparing a truncated prefix.
-const VERSION_TOKEN_RE = /v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?/g;
+
+// Rejects anything semver.coerce can't represent faithfully instead of
+// comparing a truncated prefix.
 const MAX_SEGMENTS_RE = /^v?\d+(?:\.\d+){0,2}(?:[-+][0-9A-Za-z.]+)?$/;
-// The run of pin-range operator characters immediately preceding a version
-// token (e.g. `=2.0.19`, `^1.2.3`, `= 2.0.19`). mergiraf can mis-pair two
-// unrelated key-value lines that happen to end in a comparable version (see
-// pickNewerLine below); when it does, the value's pin syntax often still
-// betrays the mismatch even though the rest of the line reads as plausible.
-// Trailing whitespace between the operator and the version is skipped so it
-// doesn't mask the operator into an empty match.
-const PIN_PREFIX_RE = /([~^=<>!]+)\s*$/;
 function matchSingleVersion(line) {
     const matches = [...line.matchAll(VERSION_TOKEN_RE)];
     if (matches.length !== 1)
         return null;
-    const match = matches[0];
-    if (match === undefined)
-        return null;
-    const token = match[0];
-    if (!MAX_SEGMENTS_RE.test(token))
+    const token = matches[0]?.[0];
+    if (token === undefined || !MAX_SEGMENTS_RE.test(token))
         return null;
     // includePrerelease so a prerelease tag (e.g. `2.0.0-rc.1`) doesn't coerce
     // down to the same value as its stable counterpart (`2.0.0`) and get
     // treated as an equal, tie-broken-to-after version.
     const coerced = semver.coerce(token, { includePrerelease: true });
-    if (coerced === null)
-        return null;
-    const pinPrefix = PIN_PREFIX_RE.exec(line.slice(0, match.index))?.[1] ?? '';
-    return { version: coerced.version, pinPrefix };
+    return coerced === null ? null : coerced.version;
 }
 /**
  * Picks whichever whole line embeds the semantically newer version, so a
  * winning line's unrelated content (e.g. a SHA pin next to a version
  * comment) travels with it instead of being reconstructed field-by-field.
  * Returns null when either side isn't a single unambiguous version, or when
- * the two sides pin the version differently (e.g. `= 2.0.19` vs a bare
- * `0.8`) — that mismatch is the signature of mergiraf having paired up two
- * unrelated fields rather than an actual version bump.
+ * the lines differ in anything but the version, commit hash, quoting, and
+ * trailing comment (e.g. another dependency's name, a different pin operator).
  */
 function pickNewerLine(before, after) {
-    const beforeMatch = matchSingleVersion(before);
-    const afterMatch = matchSingleVersion(after);
-    if (beforeMatch === null || afterMatch === null)
+    const beforeVersion = matchSingleVersion(before);
+    const afterVersion = matchSingleVersion(after);
+    if (beforeVersion === null || afterVersion === null)
         return null;
-    if (beforeMatch.pinPrefix !== afterMatch.pinPrefix)
+    if (!sameEntry(before, after))
         return null;
-    return semver.gt(beforeMatch.version, afterMatch.version) ? before : after;
+    return semver.gt(beforeVersion, afterVersion) ? before : after;
 }
 function resolveBlockLines(before, base, after) {
     const parts = diffArrays(before, after);
@@ -101968,10 +102324,17 @@ function resolveVersionConflicts(content) {
 
 
 
+
+
+
+
+
 // Anchored to a whole line (optionally CRLF) so a source file that merely
 // mentions the marker string (e.g. this constant, a test fixture) isn't
 // mistaken for an unresolved conflict.
 const CONFLICT_MARKER_RE = /^<<<<<<< before updating\r?$/m;
+const STRUCTURED_FILE_RE = /\.(json[5c]?|toml|ya?ml)$/;
+const JSON_FILE_RE = /\.json[5c]?$/;
 // mergiraf defaults --keep-backup to true, writing a `<file>.orig` copy of
 // the pre-resolution content that is never cleaned up and ends up committed
 // by the workflow's `git add -A` step.
@@ -101999,7 +102362,9 @@ function applyResolver(filePath, content, resolve, label) {
     info(`resolved ${label}`);
     return resolved;
 }
-function resolveFile(filePath, mergirafBin) {
+// Runs every stage on `filePath`, whose content is `input`. `sides` are what it
+// was merged from, given for structured files only.
+function runStages(filePath, input, mergirafBin, sides) {
     let exitStatus = 0;
     const solveResult = runMergiraf(mergirafBin, filePath);
     if (solveResult.isErr()) {
@@ -102037,6 +102402,18 @@ function resolveFile(filePath, mergirafBin) {
         return;
     }
     let content = readResult.value;
+    if (sides !== undefined &&
+        inventsEntries([sides.before, sides.base, sides.after], content)) {
+        const restoreResult = writeConflictFile(filePath, input);
+        if (restoreResult.isErr()) {
+            const caught = restoreResult.error;
+            const detail = caught instanceof Error ? caught.message : String(caught);
+            warning(`failed to restore ${filePath}, check the mergiraf result by hand: ${detail}`);
+            return;
+        }
+        content = input;
+        info('discarded the mergiraf result: it gave a name a value found on no side');
+    }
     // JSON key-level merge runs first so it can isolate a single genuinely
     // conflicting key (e.g. a version string) away from keys that only one
     // side touched; the version-conflict pass below then has a clean
@@ -102044,6 +102421,9 @@ function resolveFile(filePath, mergirafBin) {
     // safely split.
     if (CONFLICT_MARKER_RE.test(content)) {
         content = applyResolver(filePath, content, resolveJsonKeyConflicts, 'a package.json-style key conflict via key-level merge');
+    }
+    if (sides !== undefined && CONFLICT_MARKER_RE.test(content)) {
+        content = applyResolver(filePath, content, (current) => resolveTemplateBumps(current, sides.before, JSON_FILE_RE.test(filePath)), 'the version bumps of a block, keeping removed entries removed');
     }
     if (CONFLICT_MARKER_RE.test(content)) {
         const { content: resolved, resolvedCount } = resolveVersionConflicts(content);
@@ -102076,6 +102456,70 @@ function resolveFile(filePath, mergirafBin) {
         info('resolved');
     }
 }
+const makeScratchDir = index_cjs/* Result */.Q7.fromThrowable(() => (0,external_node_fs_namespaceObject.mkdtempSync)((0,external_node_path_namespaceObject.join)((0,external_node_os_.tmpdir)(), 'conflicts-')), (caught) => caught);
+const removeScratchDir = index_cjs/* Result */.Q7.fromThrowable((dir) => {
+    (0,external_node_fs_namespaceObject.rmSync)(dir, { recursive: true, force: true });
+}, (caught) => caught);
+// Merges the file again with the owner of each pin line written into its key,
+// and runs the stages on a scratch copy, so that those keys never reach
+// `filePath` even when a step fails.
+function resolveStructured(dir, filePath, input, mergirafBin) {
+    const sides = readMergeSides(dir, filePath, input);
+    const owned = {
+        before: ownKeys(sides.before),
+        base: ownKeys(sides.base),
+        after: ownKeys(sides.after),
+    };
+    if (owned.before === sides.before &&
+        owned.base === sides.base &&
+        owned.after === sides.after) {
+        runStages(filePath, input, mergirafBin, sides);
+        return;
+    }
+    if (!sides.fromStages) {
+        info(`no index stages matching ${filePath}, rebuilt them from its markers`);
+    }
+    const workPath = (0,external_node_path_namespaceObject.join)(dir, (0,external_node_path_namespaceObject.basename)(filePath));
+    const merged = mergeSides(dir, owned);
+    const written = merged === undefined ? undefined : writeConflictFile(workPath, merged);
+    if (merged === undefined || written === undefined || written.isErr()) {
+        warning(`failed to merge ${filePath} again, leaving its conflicts`);
+        return;
+    }
+    if (CONFLICT_MARKER_RE.test(merged)) {
+        runStages(workPath, merged, mergirafBin, owned);
+    }
+    const result = readConflictFile(workPath).andThen((content) => writeConflictFile(filePath, releaseKeys(content)));
+    if (result.isErr()) {
+        const caught = result.error;
+        const detail = caught instanceof Error ? caught.message : String(caught);
+        warning(`failed to write ${filePath}: ${detail}`);
+    }
+}
+function resolveFile(filePath, mergirafBin) {
+    const inputResult = readConflictFile(filePath);
+    if (inputResult.isErr()) {
+        const caught = inputResult.error;
+        const detail = caught instanceof Error ? caught.message : String(caught);
+        warning(`failed to read ${filePath} before mergiraf: ${detail}`);
+        return;
+    }
+    const input = inputResult.value;
+    if (!STRUCTURED_FILE_RE.test(filePath) || !CONFLICT_MARKER_RE.test(input)) {
+        runStages(filePath, input, mergirafBin, undefined);
+        return;
+    }
+    const dir = makeScratchDir();
+    if (dir.isErr()) {
+        warning(`failed to make a scratch directory, leaving ${filePath}`);
+        return;
+    }
+    resolveStructured(dir.value, filePath, input, mergirafBin);
+    const removed = removeScratchDir(dir.value);
+    if (removed.isErr()) {
+        warning(`failed to remove ${dir.value}`);
+    }
+}
 function resolveConflicts(filePaths, mergirafBin) {
     for (const filePath of filePaths) {
         startGroup(filePath);
@@ -102083,6 +102527,49 @@ function resolveConflicts(filePaths, mergirafBin) {
         endGroup();
     }
     return Promise.resolve();
+}
+
+;// CONCATENATED MODULE: ./src/run-with-deps.ts
+
+function withGroup(name, fn) {
+    startGroup(name);
+    return fn().finally(() => {
+        endGroup();
+    });
+}
+// Accepts either form so callers don't need an extra `await` just to satisfy
+// this function's parameter type before immediately handling the Result.
+function unwrapOrReject(result) {
+    return Promise.resolve(result).then((r) => r.match((value) => value, (error) => Promise.reject(error)));
+}
+async function runWithDeps(deps) {
+    const inputs = await withGroup('Read inputs', () => {
+        const i = deps.readInputs();
+        return unwrapOrReject(deps.validateInputs(i)).then(() => i);
+    });
+    const targetVersion = await withGroup('Resolve target version', async () => {
+        const getLatestRelease = deps.getLatestReleaseFactory(inputs.githubToken);
+        const v = await unwrapOrReject(deps.resolveTargetVersion(inputs, getLatestRelease));
+        setOutput('target-version', v);
+        return v;
+    });
+    const mergirafBin = await withGroup('Install mergiraf', () => unwrapOrReject(deps.installMergiraf(deps.exec)));
+    await withGroup('Configure git diff3', () => deps.configureDiff3(deps.exec));
+    await withGroup('Run copier update', () => deps.runCopierUpdate({
+        targetVersion,
+        copierVersion: inputs.copierVersion,
+        extraData: inputs.extraData,
+    }, deps.exec));
+    const { changedFiles, conflictFiles } = await withGroup('Detect conflicts', async () => {
+        const changed = await unwrapOrReject(deps.getChangedFiles(deps.exec));
+        const files = await unwrapOrReject(deps.detectConflicts(deps.exec, changed));
+        info(`detected ${String(files.length)} conflict file(s)`);
+        return { changedFiles: changed, conflictFiles: files };
+    });
+    if (conflictFiles.length > 0) {
+        await withGroup('Resolve conflicts', () => deps.resolveConflicts(conflictFiles, mergirafBin));
+    }
+    await withGroup('Write outputs', () => unwrapOrReject(deps.writeOutputs(deps.exec, changedFiles)));
 }
 
 ;// CONCATENATED MODULE: ./src/target-version.ts
@@ -102114,46 +102601,6 @@ async function resolveTargetVersion(inputs, getLatestRelease) {
 
 
 const defaultGetLatestReleaseFactory = (token) => ({ owner, repo }) => getOctokit(token).rest.repos.getLatestRelease({ owner, repo });
-function withGroup(name, fn) {
-    startGroup(name);
-    return fn().finally(() => {
-        endGroup();
-    });
-}
-function unwrapOrReject(result) {
-    return result.isErr()
-        ? Promise.reject(result.error)
-        : Promise.resolve(result.value);
-}
-async function runWithDeps(deps) {
-    const inputs = await withGroup('Read inputs', () => {
-        const i = deps.readInputs();
-        return unwrapOrReject(deps.validateInputs(i)).then(() => i);
-    });
-    const targetVersion = await withGroup('Resolve target version', async () => {
-        const getLatestRelease = deps.getLatestReleaseFactory(inputs.githubToken);
-        const v = await unwrapOrReject(await deps.resolveTargetVersion(inputs, getLatestRelease));
-        setOutput('target-version', v);
-        return v;
-    });
-    const mergirafBin = await withGroup('Install mergiraf', async () => unwrapOrReject(await deps.installMergiraf(deps.exec)));
-    await withGroup('Configure git diff3', () => deps.configureDiff3(deps.exec));
-    await withGroup('Run copier update', () => deps.runCopierUpdate({
-        targetVersion,
-        copierVersion: inputs.copierVersion,
-        extraData: inputs.extraData,
-    }, deps.exec));
-    const { changedFiles, conflictFiles } = await withGroup('Detect conflicts', async () => {
-        const changed = await unwrapOrReject(await deps.getChangedFiles(deps.exec));
-        const files = await unwrapOrReject(await deps.detectConflicts(deps.exec, changed));
-        info(`detected ${String(files.length)} conflict file(s)`);
-        return { changedFiles: changed, conflictFiles: files };
-    });
-    if (conflictFiles.length > 0) {
-        await withGroup('Resolve conflicts', () => deps.resolveConflicts(conflictFiles, mergirafBin));
-    }
-    await withGroup('Write outputs', async () => unwrapOrReject(await deps.writeOutputs(deps.exec, changedFiles)));
-}
 async function run(exec) {
     await runWithDeps({
         exec: exec ?? exec_exec,
