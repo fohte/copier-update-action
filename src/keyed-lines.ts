@@ -24,10 +24,8 @@ const KEYED_LINE_RE = new RegExp(
   String.raw`^(?:- )?(${KEY_PATTERN})\s*(?::$|[:=]\s*(.+)$)`,
 )
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
-// A name and a version written together, e.g. `name@1.2.3`, `name==1.2.3`,
-// `NAME_VERSION="1.2.3"`, `name:slim@sha256:...`, or
-// `host:5000/name:1.2.3-slim@sha256:...`. The groups are the name with what joins
-// it to the version, and the name alone.
+// A name joined to its version, e.g. `name@1.2.3`, `NAME_VERSION="1.2.3"`, or
+// `name:slim@sha256:...`. Groups: the name with the joiner, and the name alone.
 const PIN_RE =
   /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+["']?|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|[\w.-]+@sha256:[0-9a-f]{40,}|(?:sha256:)?[0-9a-f]{40,})/g
 
@@ -147,13 +145,11 @@ function bumpedPins(base: string, after: string): string[] {
   return names.some(isAnonymous) ? [] : names
 }
 
-// Whether a line not starting with `#` gives `name` a version or tag, joined to
-// it (`name@latest`, `name[extra]==1`), by a spaced operator (`name >= 1`,
-// `name ?= 1`, `name @ url`), or before a spaced version (`ENV name 1.2.3`). A
-// redirect (`name >/dev/null`) is none of these.
+// Whether a line not starting with `#` gives `name` a version or tag, joined or
+// spaced. A bare `<` or `>` counts only before a number, unlike a redirect.
 function isPinned(content: string, name: string): boolean {
   const re = new RegExp(
-    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:\[[^\]]*\])?(?:[@:=~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]\s*v?\d)|\s+(?:@\s|v?\d+\.\d))`,
+    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:\[[^\]]*\])?(?:[@:=~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]\s*v?\d)|\s+(?:@\s|["']?v?\d+\.\d))`,
   )
   return content
     .split('\n')
@@ -165,7 +161,8 @@ function isPinned(content: string, name: string): boolean {
  * repository left each bumped line as it was or removed what was bumped: the
  * former take the bump and the latter stay removed. A dependency written with its
  * version (`name@1.2.3`) is removed when the repository's file (`before`) pins
- * that name nowhere. With `isStructured`, the entry of a `key: value` line is
+ * that name nowhere, except that one which is the key of its own line
+ * (`name="1.2.3"`) stays while `before` declares that name. With `isStructured`, the entry of a `key: value` line is
  * also removed when its name is nowhere in `before`, and pin lines in `content`
  * and `before` must carry their owner in the key (see `ownKeys`). Other blocks
  * are left untouched. With `isJson`, a comma left before a closing bracket is
@@ -192,7 +189,11 @@ export function resolveTemplateBumps(
       (name === undefined || repoNames.has(name)) &&
       // A key that is the dependency itself (TOML `name="1.2.3"`) keeps it, even
       // after moving to a table.
-      pins.some((pin) => pin === name || isPinned(before, pin))
+      pins.some(
+        (pin) =>
+          (pin === name && normalize(base).startsWith(`${pin}=`)) ||
+          isPinned(before, pin),
+      )
     )
   }
 

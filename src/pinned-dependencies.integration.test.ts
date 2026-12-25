@@ -319,6 +319,21 @@ const cases: Case[] = [
     'ARG FOO_VERSION=1.3.0',
   ),
   oneLine(
+    'keeps the conflict for a dependency given a quoted spaced version',
+    'Dockerfile',
+    ['ENV FOO_VERSION "1.2.3"'],
+    'ARG FOO_VERSION="1.2.3"',
+    'ARG FOO_VERSION="1.3.0"',
+  ),
+  {
+    title: 'keeps a replaced image of a service named after it',
+    file: 'compose.yml',
+    before: ['services:', '  foo:', '    image: example/bar:2'],
+    base: ['services:', '  foo:', '    image: foo:1.2.3'],
+    after: ['services:', '  foo:', '    image: foo:1.3.0'],
+    expected: ['services:', '  foo:', '    image: example/bar:2'],
+  },
+  oneLine(
     'keeps the conflict for a quoted key that moved to a table',
     'pyproject.toml',
     ['[dependencies.foo]', 'version = "1.2.3"'],
