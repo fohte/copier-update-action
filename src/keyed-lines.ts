@@ -27,7 +27,7 @@ const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
 // A name joined to its version, e.g. `name@1.2.3`, `NAME_VERSION="1.2.3"`, or
 // `name:slim@sha256:...`. Groups: the name with the joiner, and the name alone.
 const PIN_RE =
-  /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+["']?|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|[\w.-]+@sha256:[0-9a-f]{40,}|(?:sha256:)?[0-9a-f]{40,})/g
+  /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+["']?|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|(?<=:)[\w.-]+@sha256:[0-9a-f]{40,}|(?:sha256:)?[0-9a-f]{40,})/g
 
 const normalize = (line: string): string => stripTrailingComma(line.trim())
 const unquote = (text: string): string => text.replace(/["']/g, '').trim()
