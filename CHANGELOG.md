@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/fohte/copier-update-action/compare/v0.1.6...v0.1.7) (2026-12-24)
+
+
+### Bug Fixes
+
+* **conflicts:** keep replaced and removed dependencies out of template updates ([#98](https://github.com/fohte/copier-update-action/issues/98)) ([05a8e92](https://github.com/fohte/copier-update-action/commit/05a8e9296ab3d4fe3342440d1250f6370ee3a50b))
+
 ## [0.1.6](https://github.com/fohte/copier-update-action/compare/v0.1.5...v0.1.6) (2026-08-27)
 
 
