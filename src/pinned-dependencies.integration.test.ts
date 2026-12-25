@@ -42,6 +42,28 @@ const install = (version: string): string =>
   `RUN npm install -g foo@${version} && foo enable`
 const image = (version: string, char: string): string =>
   `FROM host.example:5000/foo:${version}-aaa-bbb@${digest(char)} AS base`
+// A case where the template bumps the single line `base` into `after`, between
+// two lines that stay. Without `expected`, the block stays conflicted.
+const oneLine = (
+  title: string,
+  file: string,
+  before: string[],
+  base: string,
+  after: string,
+  expected?: string[],
+): Case => {
+  const wrap = (lines: string[]): string[] => ['first', ...lines, 'last']
+  return {
+    title,
+    file,
+    before: wrap(before),
+    base: wrap([base]),
+    after: wrap([after]),
+    expected: wrap(expected ?? block(before, [base], [after])),
+  }
+}
+const slim = (name: string, char: string): string =>
+  `FROM ${name}:slim@${digest(char)}`
 const script = (name: string, command: string): string[] => [
   '{',
   '  "scripts": {',
@@ -220,6 +242,89 @@ const cases: Case[] = [
     after: ['FROM bar:1.3.0', 'RUN a', 'RUN b', 'RUN c', 'FROM bar:1.3.0'],
     expected: ['FROM qux:1.0.0', 'RUN a', 'RUN b', 'RUN c', 'FROM bar:1.3.0'],
   },
+  oneLine(
+    'keeps a removed quoted assignment removed',
+    'a.sh',
+    [],
+    'FOO_VERSION="1.2.3"',
+    'FOO_VERSION="1.3.0"',
+    [],
+  ),
+  oneLine(
+    'keeps a removed exported quoted assignment removed',
+    'a.sh',
+    ['make'],
+    "export FOO_VERSION='1.2.3'",
+    "export FOO_VERSION='1.3.0'",
+    ['make'],
+  ),
+  oneLine(
+    'keeps a removed quoted ENV removed',
+    'Dockerfile',
+    ['ENV BAR=1'],
+    'ENV FOO_VERSION="1.2.3"',
+    'ENV FOO_VERSION="1.3.0"',
+    ['ENV BAR=1'],
+  ),
+  oneLine(
+    'keeps a removed quoted assignment in a workflow command removed',
+    'ci.yml',
+    ['- run: make'],
+    '- run: FOO_VERSION="1.2.3" make',
+    '- run: FOO_VERSION="1.3.0" make',
+    ['- run: make'],
+  ),
+  oneLine(
+    'keeps the conflict for a quoted version without a name',
+    'a.sh',
+    ['make'],
+    'make dist version="1.2.3"',
+    'make dist version="1.3.0"',
+  ),
+  oneLine(
+    'keeps an image replaced by another with the same tag',
+    'Dockerfile',
+    [slim('bar', 'c')],
+    slim('foo', 'a'),
+    slim('foo', 'b'),
+    [slim('bar', 'c')],
+  ),
+  oneLine(
+    'keeps the conflict for a dependency whose digest was dropped',
+    'Dockerfile',
+    ['FROM foo:slim'],
+    slim('foo', 'a'),
+    slim('foo', 'b'),
+  ),
+  oneLine(
+    'does not read a redirect as a version',
+    'a.sh',
+    ['foo >/dev/null', 'foo > log.txt'],
+    'npm i -g foo@1.2.3',
+    'npm i -g foo@1.3.0',
+    ['foo >/dev/null', 'foo > log.txt'],
+  ),
+  oneLine(
+    'keeps the conflict for a dependency given by a url',
+    'requirements.txt',
+    ['foo @ https://example.com/foo.whl'],
+    'foo==1.2.3',
+    'foo==1.3.0',
+  ),
+  oneLine(
+    'keeps the conflict for a dependency given a spaced version',
+    'Dockerfile',
+    ['ENV FOO_VERSION 1.2.3'],
+    'ARG FOO_VERSION=1.2.3',
+    'ARG FOO_VERSION=1.3.0',
+  ),
+  oneLine(
+    'keeps the conflict for a quoted key that moved to a table',
+    'pyproject.toml',
+    ['[dependencies.foo]', 'version = "1.2.3"'],
+    'foo="1.2.3"',
+    'foo="1.3.0"',
+  ),
 ]
 
 describe('resolveConflicts (real mergiraf binary) — pinned dependencies', () => {

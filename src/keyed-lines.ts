@@ -25,10 +25,11 @@ const KEYED_LINE_RE = new RegExp(
 )
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/
 // A name and a version written together, e.g. `name@1.2.3`, `name==1.2.3`,
-// `NAME_VERSION=1.2.3`, or `host:5000/name:1.2.3-slim@sha256:...`. The groups are
-// the name with what joins it to the version, and the name alone.
+// `NAME_VERSION="1.2.3"`, `name:slim@sha256:...`, or
+// `host:5000/name:1.2.3-slim@sha256:...`. The groups are the name with what joins
+// it to the version, and the name alone.
 const PIN_RE =
-  /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|(?:sha256:)?[0-9a-f]{40,})/g
+  /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+["']?|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|[\w.-]+@sha256:[0-9a-f]{40,}|(?:sha256:)?[0-9a-f]{40,})/g
 
 const normalize = (line: string): string => stripTrailingComma(line.trim())
 const unquote = (text: string): string => text.replace(/["']/g, '').trim()
@@ -147,11 +148,12 @@ function bumpedPins(base: string, after: string): string[] {
 }
 
 // Whether a line not starting with `#` gives `name` a version or tag, joined to
-// it (`name@latest`, `name[extra]==1`) or by a spaced operator (`name >= 1`,
-// `name ?= 1`).
+// it (`name@latest`, `name[extra]==1`), by a spaced operator (`name >= 1`,
+// `name ?= 1`, `name @ url`), or before a spaced version (`ENV name 1.2.3`). A
+// redirect (`name >/dev/null`) is none of these.
 function isPinned(content: string, name: string): boolean {
   const re = new RegExp(
-    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:\[[^\]]*\])?(?:[@:=<>~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]))`,
+    String.raw`(?<![\w./@-])${name.replaceAll('.', String.raw`\.`)}(?:\[[^\]]*\])?(?:[@:=~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]\s*v?\d)|\s+(?:@\s|v?\d+\.\d))`,
   )
   return content
     .split('\n')
@@ -188,7 +190,9 @@ export function resolveTemplateBumps(
     }
     return (
       (name === undefined || repoNames.has(name)) &&
-      pins.some((pin) => isPinned(before, pin))
+      // A key that is the dependency itself (TOML `name="1.2.3"`) keeps it, even
+      // after moving to a table.
+      pins.some((pin) => pin === name || isPinned(before, pin))
     )
   }
 
