@@ -3208,7 +3208,7 @@ var reflection_type_check_1 = __nccwpck_require__(9337);
 Object.defineProperty(exports, "ReflectionTypeCheck", ({ enumerable: true, get: function () { return reflection_type_check_1.ReflectionTypeCheck; } }));
 var reflection_create_1 = __nccwpck_require__(6620);
 Object.defineProperty(exports, "reflectionCreate", ({ enumerable: true, get: function () { return reflection_create_1.reflectionCreate; } }));
-var reflection_scalar_default_1 = __nccwpck_require__(8436);
+var reflection_scalar_default_1 = __nccwpck_require__(6055);
 Object.defineProperty(exports, "reflectionScalarDefault", ({ enumerable: true, get: function () { return reflection_scalar_default_1.reflectionScalarDefault; } }));
 var reflection_merge_partial_1 = __nccwpck_require__(2250);
 Object.defineProperty(exports, "reflectionMergePartial", ({ enumerable: true, get: function () { return reflection_merge_partial_1.reflectionMergePartial; } }));
@@ -4025,7 +4025,7 @@ exports.ReflectionBinaryReader = void 0;
 const binary_format_contract_1 = __nccwpck_require__(2426);
 const reflection_info_1 = __nccwpck_require__(9480);
 const reflection_long_convert_1 = __nccwpck_require__(4256);
-const reflection_scalar_default_1 = __nccwpck_require__(8436);
+const reflection_scalar_default_1 = __nccwpck_require__(6055);
 /**
  * Reads proto3 messages in binary format using reflection information.
  *
@@ -4473,7 +4473,7 @@ exports.containsMessageType = containsMessageType;
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.reflectionCreate = void 0;
-const reflection_scalar_default_1 = __nccwpck_require__(8436);
+const reflection_scalar_default_1 = __nccwpck_require__(6055);
 const message_type_contract_1 = __nccwpck_require__(4883);
 /**
  * Creates an instance of the generic message, using the field
@@ -5460,7 +5460,7 @@ exports.reflectionMergePartial = reflectionMergePartial;
 
 /***/ }),
 
-/***/ 8436:
+/***/ 6055:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
 
@@ -9307,7 +9307,7 @@ __webpack_unused_export__ = safeTry;
 
 /***/ }),
 
-/***/ 4136:
+/***/ 1791:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -9447,17 +9447,17 @@ class Comparator {
 
 module.exports = Comparator
 
-const parseOptions = __nccwpck_require__(8067)
-const { safeRe: re, t } = __nccwpck_require__(8718)
-const cmp = __nccwpck_require__(7303)
-const debug = __nccwpck_require__(1968)
-const SemVer = __nccwpck_require__(7308)
-const Range = __nccwpck_require__(2879)
+const parseOptions = __nccwpck_require__(9320)
+const { safeRe: re, t } = __nccwpck_require__(6995)
+const cmp = __nccwpck_require__(9634)
+const debug = __nccwpck_require__(3323)
+const SemVer = __nccwpck_require__(3943)
+const Range = __nccwpck_require__(4170)
 
 
 /***/ }),
 
-/***/ 2879:
+/***/ 4170:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -9581,7 +9581,7 @@ class Range {
     debug('hyphen replace', range)
 
     // `> 1.2.3 < 1.2.5` => `>1.2.3 <1.2.5`
-    range = range.replace(re[t.COMPARATORTRIM], comparatorTrimReplace)
+    range = trimComparatorWhitespace(range)
     debug('comparator trim', range)
 
     // `~ 1.2.3` => `~1.2.3`
@@ -9679,22 +9679,22 @@ class Range {
 
 module.exports = Range
 
-const LRU = __nccwpck_require__(9970)
+const LRU = __nccwpck_require__(7483)
 const cache = new LRU()
 
-const parseOptions = __nccwpck_require__(8067)
-const Comparator = __nccwpck_require__(4136)
-const debug = __nccwpck_require__(1968)
-const SemVer = __nccwpck_require__(7308)
+const parseOptions = __nccwpck_require__(9320)
+const Comparator = __nccwpck_require__(1791)
+const debug = __nccwpck_require__(3323)
+const SemVer = __nccwpck_require__(3943)
+const trimComparatorWhitespace = __nccwpck_require__(9445)
 const {
   safeRe: re,
   src,
   t,
-  comparatorTrimReplace,
   tildeTrimReplace,
   caretTrimReplace,
-} = __nccwpck_require__(8718)
-const { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } = __nccwpck_require__(6002)
+} = __nccwpck_require__(6995)
+const { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } = __nccwpck_require__(9161)
 
 // unbounded global build-metadata stripper used by parseRange
 const BUILDSTRIPRE = new RegExp(src[t.BUILD], 'g')
@@ -10041,17 +10041,17 @@ const testSet = (set, version, options) => {
 
 /***/ }),
 
-/***/ 7308:
+/***/ 3943:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const debug = __nccwpck_require__(1968)
-const { MAX_LENGTH, MAX_SAFE_INTEGER } = __nccwpck_require__(6002)
-const { safeRe: re, t } = __nccwpck_require__(8718)
+const debug = __nccwpck_require__(3323)
+const { MAX_LENGTH, MAX_SAFE_INTEGER } = __nccwpck_require__(9161)
+const { safeRe: re, t } = __nccwpck_require__(6995)
 
-const parseOptions = __nccwpck_require__(8067)
-const { compareIdentifiers } = __nccwpck_require__(5771)
+const parseOptions = __nccwpck_require__(9320)
+const { compareIdentifiers } = __nccwpck_require__(9448)
 
 const isPrereleaseIdentifier = (prerelease, identifier) => {
   const identifiers = identifier.split('.')
@@ -10398,12 +10398,12 @@ module.exports = SemVer
 
 /***/ }),
 
-/***/ 2270:
+/***/ 6851:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const parse = __nccwpck_require__(296)
+const parse = __nccwpck_require__(4541)
 const clean = (version, options) => {
   const s = parse(version.trim().replace(/^[=v]+/, ''), options)
   return s ? s.version : null
@@ -10413,17 +10413,17 @@ module.exports = clean
 
 /***/ }),
 
-/***/ 7303:
+/***/ 9634:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const eq = __nccwpck_require__(7593)
-const neq = __nccwpck_require__(6711)
-const gt = __nccwpck_require__(9156)
-const gte = __nccwpck_require__(4129)
-const lt = __nccwpck_require__(6459)
-const lte = __nccwpck_require__(5848)
+const eq = __nccwpck_require__(4638)
+const neq = __nccwpck_require__(9810)
+const gt = __nccwpck_require__(691)
+const gte = __nccwpck_require__(6128)
+const lt = __nccwpck_require__(9020)
+const lte = __nccwpck_require__(5417)
 
 const cmp = (a, op, b, loose) => {
   switch (op) {
@@ -10474,14 +10474,14 @@ module.exports = cmp
 
 /***/ }),
 
-/***/ 8658:
+/***/ 1053:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
-const parse = __nccwpck_require__(296)
-const { safeRe: re, t } = __nccwpck_require__(8718)
+const SemVer = __nccwpck_require__(3943)
+const parse = __nccwpck_require__(4541)
+const { safeRe: re, t } = __nccwpck_require__(6995)
 
 const coerce = (version, options) => {
   if (version instanceof SemVer) {
@@ -10543,12 +10543,12 @@ module.exports = coerce
 
 /***/ }),
 
-/***/ 2165:
+/***/ 9804:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const compareBuild = (a, b, loose) => {
   const versionA = new SemVer(a, loose)
   const versionB = new SemVer(b, loose)
@@ -10559,24 +10559,24 @@ module.exports = compareBuild
 
 /***/ }),
 
-/***/ 11:
+/***/ 4574:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const compareLoose = (a, b) => compare(a, b, true)
 module.exports = compareLoose
 
 
 /***/ }),
 
-/***/ 7752:
+/***/ 1345:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const compare = (a, b, loose) =>
   new SemVer(a, loose).compare(new SemVer(b, loose))
 
@@ -10585,12 +10585,12 @@ module.exports = compare
 
 /***/ }),
 
-/***/ 880:
+/***/ 9883:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const parse = __nccwpck_require__(296)
+const parse = __nccwpck_require__(4541)
 
 const diff = (version1, version2) => {
   const v1 = parse(version1, null, true)
@@ -10652,48 +10652,48 @@ module.exports = diff
 
 /***/ }),
 
-/***/ 7593:
+/***/ 4638:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const eq = (a, b, loose) => compare(a, b, loose) === 0
 module.exports = eq
 
 
 /***/ }),
 
-/***/ 9156:
+/***/ 691:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const gt = (a, b, loose) => compare(a, b, loose) > 0
 module.exports = gt
 
 
 /***/ }),
 
-/***/ 4129:
+/***/ 6128:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const gte = (a, b, loose) => compare(a, b, loose) >= 0
 module.exports = gte
 
 
 /***/ }),
 
-/***/ 3239:
+/***/ 6094:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 
 const inc = (version, release, options, identifier, identifierBase) => {
   if (typeof (options) === 'string') {
@@ -10716,72 +10716,72 @@ module.exports = inc
 
 /***/ }),
 
-/***/ 6459:
+/***/ 9020:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const lt = (a, b, loose) => compare(a, b, loose) < 0
 module.exports = lt
 
 
 /***/ }),
 
-/***/ 5848:
+/***/ 5417:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const lte = (a, b, loose) => compare(a, b, loose) <= 0
 module.exports = lte
 
 
 /***/ }),
 
-/***/ 1186:
+/***/ 8499:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const major = (a, loose) => new SemVer(a, loose).major
 module.exports = major
 
 
 /***/ }),
 
-/***/ 950:
+/***/ 8823:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const minor = (a, loose) => new SemVer(a, loose).minor
 module.exports = minor
 
 
 /***/ }),
 
-/***/ 6711:
+/***/ 9810:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const neq = (a, b, loose) => compare(a, b, loose) !== 0
 module.exports = neq
 
 
 /***/ }),
 
-/***/ 296:
+/***/ 4541:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const parse = (version, options, throwErrors = false) => {
   if (version instanceof SemVer) {
     return version
@@ -10801,24 +10801,24 @@ module.exports = parse
 
 /***/ }),
 
-/***/ 5141:
+/***/ 7328:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
+const SemVer = __nccwpck_require__(3943)
 const patch = (a, loose) => new SemVer(a, loose).patch
 module.exports = patch
 
 
 /***/ }),
 
-/***/ 7769:
+/***/ 6358:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const parse = __nccwpck_require__(296)
+const parse = __nccwpck_require__(4541)
 const prerelease = (version, options) => {
   const parsed = parse(version, options)
   return (parsed && parsed.prerelease.length) ? parsed.prerelease : null
@@ -10828,36 +10828,36 @@ module.exports = prerelease
 
 /***/ }),
 
-/***/ 8170:
+/***/ 833:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compare = __nccwpck_require__(7752)
+const compare = __nccwpck_require__(1345)
 const rcompare = (a, b, loose) => compare(b, a, loose)
 module.exports = rcompare
 
 
 /***/ }),
 
-/***/ 9293:
+/***/ 2012:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compareBuild = __nccwpck_require__(2165)
+const compareBuild = __nccwpck_require__(9804)
 const rsort = (list, loose) => list.sort((a, b) => compareBuild(b, a, loose))
 module.exports = rsort
 
 
 /***/ }),
 
-/***/ 2142:
+/***/ 2519:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const Range = __nccwpck_require__(2879)
+const Range = __nccwpck_require__(4170)
 const satisfies = (version, range, options) => {
   try {
     range = new Range(range, options)
@@ -10871,26 +10871,26 @@ module.exports = satisfies
 
 /***/ }),
 
-/***/ 7711:
+/***/ 6412:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const compareBuild = __nccwpck_require__(2165)
+const compareBuild = __nccwpck_require__(9804)
 const sort = (list, loose) => list.sort((a, b) => compareBuild(a, b, loose))
 module.exports = sort
 
 
 /***/ }),
 
-/***/ 5225:
+/***/ 2422:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const parse = __nccwpck_require__(296)
-const constants = __nccwpck_require__(6002)
-const SemVer = __nccwpck_require__(7308)
+const parse = __nccwpck_require__(4541)
+const constants = __nccwpck_require__(9161)
+const SemVer = __nccwpck_require__(3943)
 
 const truncate = (version, truncation, options) => {
   if (!constants.RELEASE_TYPES.includes(truncation)) {
@@ -10938,12 +10938,12 @@ module.exports = truncate
 
 /***/ }),
 
-/***/ 2177:
+/***/ 3368:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const parse = __nccwpck_require__(296)
+const parse = __nccwpck_require__(4541)
 const valid = (version, options) => {
   const v = parse(version, options)
   return v ? v.version : null
@@ -10953,54 +10953,54 @@ module.exports = valid
 
 /***/ }),
 
-/***/ 8605:
+/***/ 6300:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
 // just pre-load all the stuff that index.js lazily exports
-const internalRe = __nccwpck_require__(8718)
-const constants = __nccwpck_require__(6002)
-const SemVer = __nccwpck_require__(7308)
-const identifiers = __nccwpck_require__(5771)
-const parse = __nccwpck_require__(296)
-const valid = __nccwpck_require__(2177)
-const clean = __nccwpck_require__(2270)
-const inc = __nccwpck_require__(3239)
-const diff = __nccwpck_require__(880)
-const major = __nccwpck_require__(1186)
-const minor = __nccwpck_require__(950)
-const patch = __nccwpck_require__(5141)
-const prerelease = __nccwpck_require__(7769)
-const compare = __nccwpck_require__(7752)
-const rcompare = __nccwpck_require__(8170)
-const compareLoose = __nccwpck_require__(11)
-const compareBuild = __nccwpck_require__(2165)
-const sort = __nccwpck_require__(7711)
-const rsort = __nccwpck_require__(9293)
-const gt = __nccwpck_require__(9156)
-const lt = __nccwpck_require__(6459)
-const eq = __nccwpck_require__(7593)
-const neq = __nccwpck_require__(6711)
-const gte = __nccwpck_require__(4129)
-const lte = __nccwpck_require__(5848)
-const cmp = __nccwpck_require__(7303)
-const coerce = __nccwpck_require__(8658)
-const truncate = __nccwpck_require__(5225)
-const Comparator = __nccwpck_require__(4136)
-const Range = __nccwpck_require__(2879)
-const satisfies = __nccwpck_require__(2142)
-const toComparators = __nccwpck_require__(9735)
-const maxSatisfying = __nccwpck_require__(4324)
-const minSatisfying = __nccwpck_require__(4934)
-const minVersion = __nccwpck_require__(501)
-const validRange = __nccwpck_require__(9290)
-const outside = __nccwpck_require__(1627)
-const gtr = __nccwpck_require__(5707)
-const ltr = __nccwpck_require__(5974)
-const intersects = __nccwpck_require__(2404)
-const simplifyRange = __nccwpck_require__(2869)
-const subset = __nccwpck_require__(1152)
+const internalRe = __nccwpck_require__(6995)
+const constants = __nccwpck_require__(9161)
+const SemVer = __nccwpck_require__(3943)
+const identifiers = __nccwpck_require__(9448)
+const parse = __nccwpck_require__(4541)
+const valid = __nccwpck_require__(3368)
+const clean = __nccwpck_require__(6851)
+const inc = __nccwpck_require__(6094)
+const diff = __nccwpck_require__(9883)
+const major = __nccwpck_require__(8499)
+const minor = __nccwpck_require__(8823)
+const patch = __nccwpck_require__(7328)
+const prerelease = __nccwpck_require__(6358)
+const compare = __nccwpck_require__(1345)
+const rcompare = __nccwpck_require__(833)
+const compareLoose = __nccwpck_require__(4574)
+const compareBuild = __nccwpck_require__(9804)
+const sort = __nccwpck_require__(6412)
+const rsort = __nccwpck_require__(2012)
+const gt = __nccwpck_require__(691)
+const lt = __nccwpck_require__(9020)
+const eq = __nccwpck_require__(4638)
+const neq = __nccwpck_require__(9810)
+const gte = __nccwpck_require__(6128)
+const lte = __nccwpck_require__(5417)
+const cmp = __nccwpck_require__(9634)
+const coerce = __nccwpck_require__(1053)
+const truncate = __nccwpck_require__(2422)
+const Comparator = __nccwpck_require__(1791)
+const Range = __nccwpck_require__(4170)
+const satisfies = __nccwpck_require__(2519)
+const toComparators = __nccwpck_require__(7058)
+const maxSatisfying = __nccwpck_require__(8869)
+const minSatisfying = __nccwpck_require__(4103)
+const minVersion = __nccwpck_require__(6166)
+const validRange = __nccwpck_require__(6954)
+const outside = __nccwpck_require__(8436)
+const gtr = __nccwpck_require__(3720)
+const ltr = __nccwpck_require__(49)
+const intersects = __nccwpck_require__(685)
+const simplifyRange = __nccwpck_require__(5088)
+const subset = __nccwpck_require__(1077)
 module.exports = {
   parse,
   valid,
@@ -11053,7 +11053,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 6002:
+/***/ 9161:
 /***/ ((module) => {
 
 
@@ -11073,6 +11073,35 @@ const MAX_SAFE_COMPONENT_LENGTH = 16
 // the shortest version with a build 0.0.0+BUILD.
 const MAX_SAFE_BUILD_LENGTH = MAX_LENGTH - 6
 
+// ECMAScript whitespace and line terminators matched by \s.
+const WHITESPACE_CHARACTERS = [
+  '\t',
+  '\n',
+  '\v',
+  '\f',
+  '\r',
+  ' ',
+  '\u00a0',
+  '\u1680',
+  '\u2000',
+  '\u2001',
+  '\u2002',
+  '\u2003',
+  '\u2004',
+  '\u2005',
+  '\u2006',
+  '\u2007',
+  '\u2008',
+  '\u2009',
+  '\u200a',
+  '\u2028',
+  '\u2029',
+  '\u202f',
+  '\u205f',
+  '\u3000',
+  '\ufeff',
+]
+
 const RELEASE_TYPES = [
   'major',
   'premajor',
@@ -11088,6 +11117,7 @@ module.exports = {
   MAX_SAFE_COMPONENT_LENGTH,
   MAX_SAFE_BUILD_LENGTH,
   MAX_SAFE_INTEGER,
+  WHITESPACE_CHARACTERS,
   RELEASE_TYPES,
   SEMVER_SPEC_VERSION,
   FLAG_INCLUDE_PRERELEASE: 0b001,
@@ -11097,7 +11127,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 1968:
+/***/ 3323:
 /***/ ((module) => {
 
 
@@ -11115,7 +11145,7 @@ module.exports = debug
 
 /***/ }),
 
-/***/ 5771:
+/***/ 9448:
 /***/ ((module) => {
 
 
@@ -11151,7 +11181,7 @@ module.exports = {
 
 /***/ }),
 
-/***/ 9970:
+/***/ 7483:
 /***/ ((module) => {
 
 
@@ -11200,7 +11230,7 @@ module.exports = LRUCache
 
 /***/ }),
 
-/***/ 8067:
+/***/ 9320:
 /***/ ((module) => {
 
 
@@ -11224,7 +11254,7 @@ module.exports = parseOptions
 
 /***/ }),
 
-/***/ 8718:
+/***/ 6995:
 /***/ ((module, exports, __nccwpck_require__) => {
 
 
@@ -11233,8 +11263,8 @@ const {
   MAX_SAFE_COMPONENT_LENGTH,
   MAX_SAFE_BUILD_LENGTH,
   MAX_LENGTH,
-} = __nccwpck_require__(6002)
-const debug = __nccwpck_require__(1968)
+} = __nccwpck_require__(9161)
+const debug = __nccwpck_require__(3323)
 exports = module.exports = {}
 
 // The actual regexps go on exports.re
@@ -11454,25 +11484,470 @@ createToken('GTE0PRE', '^\\s*>=\\s*0\\.0\\.0-0\\s*$')
 
 /***/ }),
 
-/***/ 5707:
+/***/ 9445:
+/***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
+
+// @ts-check
+
+
+// Reproduce safeRe[COMPARATORTRIM] replacement boundaries, not version
+// validation. Each end-index finder returns an exclusive end, or its start
+// on no match.
+// Positions count from zero. An end of 3 means characters 0, 1, and 2 were read;
+// range.slice(start, end) gives the matched text, not a converted number.
+const {
+  MAX_LENGTH,
+  MAX_SAFE_BUILD_LENGTH,
+  WHITESPACE_CHARACTERS,
+} = __nccwpck_require__(9161)
+
+/**
+ * Remembers the last two rows of digits so their characters need not be reread.
+ * Positions start at -1 until a row has been found.
+ *
+ * @typedef {object} DigitRunCache
+ * @property {number} start The first character of the most recently found row.
+ * @property {number} end The position after that row's last character.
+ * @property {number} previousStart The first character of the previous row.
+ * @property {number} previousEnd The position after the previous row.
+ */
+
+// One entry per UTF-16 code unit keeps membership checks constant-time.
+const whitespace = new Uint8Array(0x10000)
+for (const char of WHITESPACE_CHARACTERS) {
+  whitespace[char.charCodeAt(0)] = 1
+}
+
+/**
+ * Checks whether a character is whitespace, like a space, tab, or newline.
+ * Looking past the end of the string returns false.
+ *
+ * @param {string|undefined} char One character, or undefined past the string's end.
+ * @returns {boolean} Whether the character is whitespace.
+ * @example isWhitespace(' ') // true
+ * @example isWhitespace('1') // false
+ */
+const isWhitespace = char =>
+  char !== undefined && whitespace[char.charCodeAt(0)] === 1
+
+/**
+ * Checks for v, =, or whitespace before the version number.
+ * These are historical version prefixes, not range operators:
+ * < and > are handled separately, as are tilde and caret ranges.
+ *
+ * @param {string|undefined} char One character to check.
+ * @returns {boolean} Whether the character can belong to a version prefix.
+ * @example isVersionPrefix('=') // true
+ * @example isVersionPrefix('>') // false
+ */
+const isVersionPrefix = char =>
+  char === 'v' ||
+  char === '=' ||
+  isWhitespace(char)
+
+/**
+ * Checks whether a character is one of the digits 0 through 9.
+ *
+ * @param {string|undefined} char One character to check.
+ * @returns {boolean} Whether the character is an ASCII digit.
+ * @example isDigit('7') // true
+ * @example isDigit('.') // false
+ */
+const isDigit = char => char !== undefined && char >= '0' && char <= '9'
+
+/**
+ * Checks whether a character is an English letter, uppercase or lowercase.
+ *
+ * @param {string|undefined} char One character to check.
+ * @returns {boolean} Whether the character is an ASCII letter.
+ * @example isLetter('b') // true
+ * @example isLetter('7') // false
+ */
+const isLetter = char =>
+  char !== undefined && (
+    (char >= 'a' && char <= 'z') ||
+    (char >= 'A' && char <= 'Z')
+  )
+
+/**
+ * Checks for a letter, digit, or hyphen: the characters allowed inside
+ * prerelease and build names such as beta-1.
+ *
+ * @param {string|undefined} char One character to check.
+ * @returns {boolean} Whether the character can be part of an identifier.
+ * @example isIdentifierCharacter('-') // true
+ * @example isIdentifierCharacter('.') // false; dots separate identifiers
+ */
+const isIdentifierCharacter = char => isDigit(char) || isLetter(char) || char === '-'
+
+/**
+ * Checks whether a version component can begin here: with a digit or
+ * a wildcard such as x, X, or *.
+ *
+ * @param {string|undefined} char One character to check.
+ * @returns {boolean} Whether a number or wildcard can start with this character.
+ * @example isVersionStart('x') // true
+ * @example isVersionStart('v') // false; v belongs to the prefix
+ */
+const isVersionStart = char =>
+  isDigit(char) ||
+  char === 'x' ||
+  char === 'X' ||
+  char === '*'
+
+/**
+ * Finds the end of a row of digits, but returns no more than limit digits.
+ * Remembers the last two rows so looking at them again does not reread them.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position of the first character to check.
+ * @param {number} limit The most digit characters the returned match can include.
+ * @param {DigitRunCache} digitRuns Shared cache of digit-run positions, updated in place.
+ * @returns {number} The position after the matched digits, or start if none match.
+ * @example findDigitsEndIndex('123abc', 0, 10, digitRuns) // 3, pointing at a
+ * @example findDigitsEndIndex('123abc', 0, 2, digitRuns) // 2, pointing at the unread 3
+ */
+const findDigitsEndIndex = (range, start, limit, digitRuns) => {
+  if (!isDigit(range[start])) {
+    return start
+  }
+  if (start >= digitRuns.start && start < digitRuns.end) {
+    return Math.min(start + limit, digitRuns.end)
+  }
+  if (start >= digitRuns.previousStart && start < digitRuns.previousEnd) {
+    return Math.min(start + limit, digitRuns.previousEnd)
+  }
+  let end = start + 1
+  while (isDigit(range[end])) {
+    end++
+  }
+  // A failed full version can rewind from its second run to its first.
+  digitRuns.previousStart = digitRuns.start
+  digitRuns.previousEnd = digitRuns.end
+  digitRuns.start = start
+  digitRuns.end = end
+  return Math.min(start + limit, end)
+}
+
+/**
+ * Reads a number using the old regex's length and leading-zero rules.
+ * Strict mode reads just the first zero in 012; loose mode can read all three.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the number should begin.
+ * @param {boolean} loose Whether to allow leading zeros.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the matched digits, not their numeric value.
+ * @example findVersionNumberEndIndex('012', 0, false, digitRuns) // 1
+ * @example findVersionNumberEndIndex('012', 0, true, digitRuns) // 3
+ */
+const findVersionNumberEndIndex = (range, start, loose, digitRuns) => {
+  if (!loose && range[start] === '0') {
+    return start + 1
+  }
+  // Strict syntax allows an initial nonzero digit plus MAX_LENGTH digits.
+  return findDigitsEndIndex(range, start, loose ? MAX_LENGTH : MAX_LENGTH + 1, digitRuns)
+}
+
+/**
+ * Reads one piece of a prerelease name, such as beta or 1 in beta.1.
+ * Tries the letter-or-hyphen form first, then the number-only form.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the identifier should begin.
+ * @param {boolean} loose Whether numeric identifiers may have leading zeros.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the identifier, or start if none matches.
+ * @example findPrereleaseIdentifierEndIndex('beta.1', 0, false, digitRuns) // 4, at the dot
+ * @example findPrereleaseIdentifierEndIndex('001beta', 0, false, digitRuns) // 7
+ */
+const findPrereleaseIdentifierEndIndex = (range, start, loose, digitRuns) => {
+  const digitsEnd = findDigitsEndIndex(range, start, MAX_LENGTH, digitRuns)
+  // The legacy regex tries a nonnumeric identifier before a numeric one.
+  if (isLetter(range[digitsEnd]) || range[digitsEnd] === '-') {
+    let end = digitsEnd + 1
+    const limit = end + MAX_SAFE_BUILD_LENGTH
+    while (end < limit && isIdentifierCharacter(range[end])) {
+      end++
+    }
+    return end
+  }
+  return findVersionNumberEndIndex(range, start, loose, digitRuns)
+}
+
+/**
+ * Reads a prerelease suffix such as -beta.1, one dot-separated piece at a time.
+ * Loose mode also allows the name without its opening hyphen.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the suffix should begin, including -.
+ * @param {boolean} loose Whether the opening hyphen is optional and zeros allowed.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the matched suffix, or start if absent.
+ * @example findPrereleaseEndIndex('-beta.1+sha', 0, false, digitRuns) // 7, at the plus
+ * @example findPrereleaseEndIndex('beta', 0, false, digitRuns) // 0; no opening hyphen
+ */
+const findPrereleaseEndIndex = (range, start, loose, digitRuns) => {
+  const hyphen = range[start] === '-'
+  if (!loose && !hyphen) {
+    return start
+  }
+  const identifierStart = start + (hyphen ? 1 : 0)
+  let end = findPrereleaseIdentifierEndIndex(range, identifierStart, loose, digitRuns)
+  if (end === identifierStart) {
+    if (!loose || !hyphen) {
+      return start
+    }
+    // In loose syntax, a lone hyphen can itself be the identifier.
+    end = findPrereleaseIdentifierEndIndex(range, start, loose, digitRuns)
+  }
+  while (range[end] === '.') {
+    const next = findPrereleaseIdentifierEndIndex(range, end + 1, loose, digitRuns)
+    if (next === end + 1) {
+      break
+    }
+    end = next
+  }
+  return end
+}
+
+/**
+ * Reads one build-name piece, such as sha or 123 in +sha.123.
+ * Stops at a disallowed character or the old regex's length limit.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the identifier should begin.
+ * @returns {number} The position after the identifier, or start if none matches.
+ * @example findBuildIdentifierEndIndex('sha.123', 0) // 3, at the dot
+ * @example findBuildIdentifierEndIndex('001', 0) // 3; leading zeros are allowed
+ */
+const findBuildIdentifierEndIndex = (range, start) => {
+  let end = start
+  while (end - start < MAX_SAFE_BUILD_LENGTH && isIdentifierCharacter(range[end])) {
+    end++
+  }
+  return end
+}
+
+/**
+ * Reads optional build metadata such as +sha.123.
+ * Leaves the position unchanged if there is no plus sign followed by a name.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the opening + should be.
+ * @returns {number} The position after the matched metadata, or start if absent.
+ * @example findBuildEndIndex('+sha.123 <2', 0) // 8, at the space
+ * @example findBuildEndIndex('+', 0) // 0; a plus sign alone is not a match
+ */
+const findBuildEndIndex = (range, start) => {
+  if (range[start] !== '+') {
+    return start
+  }
+  let end = findBuildIdentifierEndIndex(range, start + 1)
+  if (end === start + 1) {
+    return start
+  }
+  while (range[end] === '.') {
+    const next = findBuildIdentifierEndIndex(range, end + 1)
+    if (next === end + 1) {
+      break
+    }
+    end = next
+  }
+  return end
+}
+
+/**
+ * Reads three numbers separated by dots, then any prerelease and build suffixes.
+ * Uses loose rules, so forms such as 01.02.03beta can match here.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position of the first number, after any prefix.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the version match, or start if none matches.
+ * @example findLooseFullVersionEndIndex('1.2.3-beta+sha <2', 0, digitRuns) // 14
+ * @example findLooseFullVersionEndIndex('1.2', 0, digitRuns) // 0; needs three numbers
+ */
+const findLooseFullVersionEndIndex = (range, start, digitRuns) => {
+  let end = start
+  for (let component = 0; component < 3; component++) {
+    const next = findVersionNumberEndIndex(range, end, true, digitRuns)
+    if (next === end) {
+      return start
+    }
+    end = next
+    if (component < 2) {
+      if (range[end] !== '.') {
+        return start
+      }
+      end++
+    }
+  }
+  const prereleaseEnd = findPrereleaseEndIndex(range, end, true, digitRuns)
+  return findBuildEndIndex(range, prereleaseEnd)
+}
+
+/**
+ * Reads one component of a partial or wildcard version, such as 2 or x in 2.x.
+ * Numbers use strict leading-zero rules; wildcards take up one character.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position where the component should begin.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the component, or start if none matches.
+ * @example findPartialVersionComponentEndIndex('2.x', 0, digitRuns) // 1, at the dot
+ * @example findPartialVersionComponentEndIndex('2.x', 2, digitRuns) // 3, after x
+ */
+const findPartialVersionComponentEndIndex = (range, start, digitRuns) => {
+  if (isDigit(range[start])) {
+    return findVersionNumberEndIndex(range, start, false, digitRuns)
+  }
+  return isVersionStart(range[start]) ? start + 1 : start
+}
+
+/**
+ * Reads up to three components, allowing forms such as 1, 1.2, or 1.x.
+ * After the third component, also reads any strict prerelease and build suffixes.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position of a number or wildcard, after any prefix.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position after the matched version text.
+ * @example findPartialVersionEndIndex('1.x <2', 0, digitRuns) // 3, at the space
+ * @example findPartialVersionEndIndex('1.', 0, digitRuns) // 1; the trailing dot is unread
+ */
+const findPartialVersionEndIndex = (range, start, digitRuns) => {
+  let end = findPartialVersionComponentEndIndex(range, start, digitRuns)
+  for (let component = 0; component < 2; component++) {
+    if (range[end] !== '.') {
+      return end
+    }
+    const next = findPartialVersionComponentEndIndex(range, end + 1, digitRuns)
+    if (next === end + 1) {
+      return end
+    }
+    end = next
+  }
+  const prereleaseEnd = findPrereleaseEndIndex(range, end, false, digitRuns)
+  return findBuildEndIndex(range, prereleaseEnd)
+}
+
+/**
+ * Finds where a version match ends, without deciding whether the range is valid.
+ * Tries a loose full version first, then a partial or wildcard version, just
+ * like the old regex's LOOSEPLAIN and XRANGEPLAIN alternatives.
+ *
+ * @param {string} range The text to read; it is not changed.
+ * @param {number} start The position of a number or wildcard, after any prefix.
+ * @param {DigitRunCache} digitRuns Shared digit-run cache, updated as needed.
+ * @returns {number} The position where scanning the next candidate can resume.
+ * @example findVersionEndIndex('1.2.3 <2', 0, digitRuns) // 5, at the space
+ * @example findVersionEndIndex('1.x <2', 0, digitRuns) // 3, at the space
+ */
+const findVersionEndIndex = (range, start, digitRuns) => {
+  const fullVersionEnd = findLooseFullVersionEndIndex(range, start, digitRuns)
+  return fullVersionEnd !== start
+    ? fullVersionEnd
+    : findPartialVersionEndIndex(range, start, digitRuns)
+}
+
+/**
+ * Finds the one whitespace character the old replacement would remove.
+ * Keeps leading whitespace, skips an optional operator, and checks immediately
+ * after it. Returns -1 if there is nothing to remove.
+ *
+ * @param {string} range The text containing a candidate already found by the caller.
+ * @param {number} matchStart The candidate's position, including leading whitespace.
+ * @returns {number} The position of the removable whitespace, or -1 if absent.
+ * @example findRemovableWhitespaceIndex(' > 1', 0) // 2; keep the space at position 0
+ * @example findRemovableWhitespaceIndex('>1', 0) // -1
+ */
+const findRemovableWhitespaceIndex = (range, matchStart) => {
+  let position = matchStart
+  if (isWhitespace(range[position])) {
+    position++
+  }
+  if (range[position] === '<' || range[position] === '>') {
+    position++
+  }
+  if (range[position] === '=') {
+    position++
+  }
+  return isWhitespace(range[position]) ? position : -1
+}
+
+/**
+ * Joins an operator to its version, turning > 1.2.3 into >1.2.3.
+ * Copies everything else according to the old regex's matching rules.
+ * Moves forward through prefixes and whole versions to avoid repeatedly
+ * searching the same characters on long inputs.
+ *
+ * @param {string} range The range text to process; the original string is unchanged.
+ * @returns {string} The range with matched operator whitespace removed.
+ * @example trimComparatorWhitespace('> 1.2.3 < 2') // '>1.2.3 <2'
+ * @example trimComparatorWhitespace('> invalid') // '> invalid'
+ */
+const trimComparatorWhitespace = range => {
+  let result = ''
+  let copyFrom = 0
+  let cursor = 0
+  const digitRuns = { start: -1, end: -1, previousStart: -1, previousEnd: -1 }
+
+  while (cursor < range.length) {
+    const matchStart = cursor
+    if (range[cursor] === '<' || range[cursor] === '>') {
+      cursor++
+    } else if (!isVersionPrefix(range[cursor]) && !isVersionStart(range[cursor])) {
+      cursor++
+      continue
+    }
+
+    // Consume a v/=/whitespace run once, even when no version follows it.
+    while (cursor < range.length && isVersionPrefix(range[cursor])) {
+      cursor++
+    }
+    if (!isVersionStart(range[cursor])) {
+      continue
+    }
+
+    const whitespacePosition = findRemovableWhitespaceIndex(range, matchStart)
+    if (whitespacePosition !== -1) {
+      result += range.slice(copyFrom, whitespacePosition)
+      copyFrom = whitespacePosition + 1
+    }
+
+    // Skip the entire match, so a prerelease's trailing v cannot be
+    // reconsidered as the prefix of another version.
+    cursor = findVersionEndIndex(range, cursor, digitRuns)
+  }
+
+  return result + range.slice(copyFrom)
+}
+
+module.exports = trimComparatorWhitespace
+
+
+/***/ }),
+
+/***/ 3720:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
 // Determine if version is greater than all the versions possible in the range.
-const outside = __nccwpck_require__(1627)
+const outside = __nccwpck_require__(8436)
 const gtr = (version, range, options) => outside(version, range, '>', options)
 module.exports = gtr
 
 
 /***/ }),
 
-/***/ 2404:
+/***/ 685:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const Range = __nccwpck_require__(2879)
+const Range = __nccwpck_require__(4170)
 const intersects = (r1, r2, options) => {
   r1 = new Range(r1, options)
   r2 = new Range(r2, options)
@@ -11483,12 +11958,12 @@ module.exports = intersects
 
 /***/ }),
 
-/***/ 5974:
+/***/ 49:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const outside = __nccwpck_require__(1627)
+const outside = __nccwpck_require__(8436)
 // Determine if version is less than all the versions possible in the range
 const ltr = (version, range, options) => outside(version, range, '<', options)
 module.exports = ltr
@@ -11496,13 +11971,13 @@ module.exports = ltr
 
 /***/ }),
 
-/***/ 4324:
+/***/ 8869:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
-const Range = __nccwpck_require__(2879)
+const SemVer = __nccwpck_require__(3943)
+const Range = __nccwpck_require__(4170)
 
 const maxSatisfying = (versions, range, options) => {
   let max = null
@@ -11530,13 +12005,13 @@ module.exports = maxSatisfying
 
 /***/ }),
 
-/***/ 4934:
+/***/ 4103:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
-const Range = __nccwpck_require__(2879)
+const SemVer = __nccwpck_require__(3943)
+const Range = __nccwpck_require__(4170)
 const minSatisfying = (versions, range, options) => {
   let min = null
   let minSV = null
@@ -11563,14 +12038,14 @@ module.exports = minSatisfying
 
 /***/ }),
 
-/***/ 501:
+/***/ 6166:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
-const Range = __nccwpck_require__(2879)
-const gt = __nccwpck_require__(9156)
+const SemVer = __nccwpck_require__(3943)
+const Range = __nccwpck_require__(4170)
+const gt = __nccwpck_require__(691)
 
 const minVersion = (range, loose) => {
   range = new Range(range, loose)
@@ -11633,20 +12108,20 @@ module.exports = minVersion
 
 /***/ }),
 
-/***/ 1627:
+/***/ 8436:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const SemVer = __nccwpck_require__(7308)
-const Comparator = __nccwpck_require__(4136)
+const SemVer = __nccwpck_require__(3943)
+const Comparator = __nccwpck_require__(1791)
 const { ANY } = Comparator
-const Range = __nccwpck_require__(2879)
-const satisfies = __nccwpck_require__(2142)
-const gt = __nccwpck_require__(9156)
-const lt = __nccwpck_require__(6459)
-const lte = __nccwpck_require__(5848)
-const gte = __nccwpck_require__(4129)
+const Range = __nccwpck_require__(4170)
+const satisfies = __nccwpck_require__(2519)
+const gt = __nccwpck_require__(691)
+const lt = __nccwpck_require__(9020)
+const lte = __nccwpck_require__(5417)
+const gte = __nccwpck_require__(6128)
 
 const outside = (version, range, hilo, options) => {
   version = new SemVer(version, options)
@@ -11722,7 +12197,7 @@ module.exports = outside
 
 /***/ }),
 
-/***/ 2869:
+/***/ 5088:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -11730,8 +12205,8 @@ module.exports = outside
 // given a set of versions and a range, create a "simplified" range
 // that includes the same versions that the original range does
 // If the original range is shorter than the simplified one, return that.
-const satisfies = __nccwpck_require__(2142)
-const compare = __nccwpck_require__(7752)
+const satisfies = __nccwpck_require__(2519)
+const compare = __nccwpck_require__(1345)
 module.exports = (versions, range, options) => {
   const set = []
   let first = null
@@ -11778,16 +12253,16 @@ module.exports = (versions, range, options) => {
 
 /***/ }),
 
-/***/ 1152:
+/***/ 1077:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const Range = __nccwpck_require__(2879)
-const Comparator = __nccwpck_require__(4136)
+const Range = __nccwpck_require__(4170)
+const Comparator = __nccwpck_require__(1791)
 const { ANY } = Comparator
-const satisfies = __nccwpck_require__(2142)
-const compare = __nccwpck_require__(7752)
+const satisfies = __nccwpck_require__(2519)
+const compare = __nccwpck_require__(1345)
 
 // Complex range `r1 || r2 || ...` is a subset of `R1 || R2 || ...` iff:
 // - Every simple range `r1, r2, ...` is a null set, OR
@@ -12034,12 +12509,12 @@ module.exports = subset
 
 /***/ }),
 
-/***/ 9735:
+/***/ 7058:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const Range = __nccwpck_require__(2879)
+const Range = __nccwpck_require__(4170)
 
 // Mostly just for testing and legacy API reasons
 const toComparators = (range, options) =>
@@ -12051,12 +12526,12 @@ module.exports = toComparators
 
 /***/ }),
 
-/***/ 9290:
+/***/ 6954:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
-const Range = __nccwpck_require__(2879)
+const Range = __nccwpck_require__(4170)
 const validRange = (range, options) => {
   try {
     // Return '*' instead of '' so that truthiness works.
@@ -49281,8 +49756,8 @@ function glob_hashFiles(patterns_1) {
     });
 }
 //# sourceMappingURL=glob.js.map
-// EXTERNAL MODULE: ./node_modules/.pnpm/semver@7.8.5/node_modules/semver/index.js
-var semver = __nccwpck_require__(8605);
+// EXTERNAL MODULE: ./node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js
+var semver = __nccwpck_require__(6300);
 ;// CONCATENATED MODULE: ./node_modules/.pnpm/@actions+cache@6.2.0_supports-color@10.2.2/node_modules/@actions/cache/lib/internal/constants.js
 var CacheFilename;
 (function (CacheFilename) {
@@ -101745,6 +102220,9 @@ const COMMIT_HASH_RE = /\b[0-9a-f]{40,}\b/g;
 // `key: value`, `key = value`, or a bare `key:` opening a nested block.
 const KEYED_LINE_RE = new RegExp(String.raw `^(?:- )?(${KEY_PATTERN})\s*(?::$|[:=]\s*(.+)$)`);
 const TABLE_HEADER_RE = /^\[+([^[\]]+)\]+\s*(?:#.*)?$/;
+// A name joined to its version, e.g. `name@1.2.3`, `NAME_VERSION="1.2.3"`, or
+// `name:slim@sha256:...`. Groups: the name with the joiner, and the name alone.
+const PIN_RE = /(?<![\w./@-])((@?[\w.-]+(?::\d+(?=\/))?(?:\/[\w.-]+)*)(?:[@:=]+["']?|[<>~!]=)[\^~]?)(?:v?\d+(?:\.\d+)+[\w.+-]*(?:@sha256:[0-9a-f]{40,})?|(?<=:)[\w.-]+@sha256:[0-9a-f]{40,}|(?:sha256:)?[0-9a-f]{40,})/g;
 const normalize = (line) => stripTrailingComma(line.trim());
 const unquote = (text) => text.replace(/["']/g, '').trim();
 const stripComment = (text) => text.replace(/\s+#.*$/, '');
@@ -101822,17 +102300,57 @@ function inventsEntries(sides, output) {
     const known = new Set(sides.flatMap(pairsOf));
     return pairsOf(output).some((pair) => !known.has(pair));
 }
+// The names of the dependencies pinned differently on two lines, or none when the
+// lines differ outside their pins, or one of those names does not say what it is
+// the version of.
+function bumpedPins(base, after) {
+    const unpinned = (line) => normalize(line).replace(PIN_RE, '$1');
+    if (unpinned(base) !== unpinned(after))
+        return [];
+    const bumped = [...after.matchAll(PIN_RE)];
+    const names = [...base.matchAll(PIN_RE)]
+        .filter(([pin], i) => pin !== bumped[i]?.[0])
+        .map((match) => match[2] ?? '');
+    // `--version=1.0.0` does not tell what it is the version of.
+    const isAnonymous = (name) => PIN_KEYS.has(releaseKeys(name).replace(/^-+/, '').toLowerCase());
+    return names.some(isAnonymous) ? [] : names;
+}
+// Whether a line not starting with `#` gives `name` a version or tag, joined or
+// spaced. A bare `<` or `>` counts only before a number, unlike a redirect.
+function isPinned(content, name) {
+    const re = new RegExp(String.raw `(?<![\w./@-])${name.replaceAll('.', String.raw `\.`)}(?:\[[^\]]*\])?(?:[@:=~^](?=\S)|\s*(?:[<>~!=?:]?=|[<>]\s*v?\d)|\s+(?:@\s|["']?v?\d+\.\d))`);
+    return content
+        .split('\n')
+        .some((line) => !line.trimStart().startsWith('#') && re.test(line));
+}
 /**
  * Resolves conflict blocks where the template only bumped versions, and the
- * repository left each bumped line as it was or removed its entry: the former
- * take the bump and the latter stay removed. An entry is removed only when its
- * name is nowhere in the repository's file (`before`). Other blocks are left
- * untouched. Pin lines in `content` and `before` must carry their owner in the
- * key (see `ownKeys`). With `isJson`, a comma left before a closing bracket is
+ * repository left each bumped line as it was or removed what was bumped: the
+ * former take the bump and the latter stay removed. A dependency written with its
+ * version (`name@1.2.3`) is removed when the repository's file (`before`) pins
+ * that name nowhere, except that one which is the key of its own line
+ * (`name="1.2.3"`) stays while `before` declares that name. With `isStructured`, the entry of a `key: value` line is
+ * also removed when its name is nowhere in `before`, and pin lines in `content`
+ * and `before` must carry their owner in the key (see `ownKeys`). Other blocks
+ * are left untouched. With `isJson`, a comma left before a closing bracket is
  * removed.
  */
-function resolveTemplateBumps(content, before, isJson) {
+function resolveTemplateBumps(content, before, isJson, isStructured) {
     const repoNames = new Set(entriesOf(before).flatMap((entry) => entry.declared));
+    // Whether the repository still has what differs between the two lines;
+    // undefined when that has no name.
+    const isInRepo = (base, after) => {
+        const name = isStructured ? entryOf(base).name : undefined;
+        const pins = bumpedPins(base, after);
+        if (pins.length === 0) {
+            return name === undefined ? undefined : repoNames.has(name);
+        }
+        return ((name === undefined || repoNames.has(name)) &&
+            // A key that is the dependency itself (TOML `name="1.2.3"`) keeps it, even
+            // after moving to a table.
+            pins.some((pin) => (pin === name && normalize(base).startsWith(`${pin}=`)) ||
+                isPinned(before, pin)));
+    };
     return forEachConflictBlock(content, (block, nextLine, preceding) => {
         if (block.base.length !== block.after.length)
             return null;
@@ -101843,10 +102361,10 @@ function resolveTemplateBumps(content, before, isJson) {
             const [from, to] = [normalize(base), normalize(after)];
             if (from === to)
                 continue;
-            const { name } = entryOf(base);
-            if (name === undefined)
+            const inRepo = isInRepo(base, after);
+            if (inRepo === undefined)
                 return null;
-            if (repoNames.has(name) && !untouched.has(from))
+            if (inRepo && !untouched.has(from))
                 return null;
             if (maskVersions(base) !== maskVersions(after))
                 return null;
@@ -102363,7 +102881,7 @@ function applyResolver(filePath, content, resolve, label) {
     return resolved;
 }
 // Runs every stage on `filePath`, whose content is `input`. `sides` are what it
-// was merged from, given for structured files only.
+// was merged from, given when it has conflicts.
 function runStages(filePath, input, mergirafBin, sides) {
     let exitStatus = 0;
     const solveResult = runMergiraf(mergirafBin, filePath);
@@ -102402,7 +102920,9 @@ function runStages(filePath, input, mergirafBin, sides) {
         return;
     }
     let content = readResult.value;
-    if (sides !== undefined &&
+    const isStructured = STRUCTURED_FILE_RE.test(filePath);
+    if (isStructured &&
+        sides !== undefined &&
         inventsEntries([sides.before, sides.base, sides.after], content)) {
         const restoreResult = writeConflictFile(filePath, input);
         if (restoreResult.isErr()) {
@@ -102423,7 +102943,7 @@ function runStages(filePath, input, mergirafBin, sides) {
         content = applyResolver(filePath, content, resolveJsonKeyConflicts, 'a package.json-style key conflict via key-level merge');
     }
     if (sides !== undefined && CONFLICT_MARKER_RE.test(content)) {
-        content = applyResolver(filePath, content, (current) => resolveTemplateBumps(current, sides.before, JSON_FILE_RE.test(filePath)), 'the version bumps of a block, keeping removed entries removed');
+        content = applyResolver(filePath, content, (current) => resolveTemplateBumps(current, sides.before, JSON_FILE_RE.test(filePath), isStructured), 'the version bumps of a block, keeping removed entries removed');
     }
     if (CONFLICT_MARKER_RE.test(content)) {
         const { content: resolved, resolvedCount } = resolveVersionConflicts(content);
@@ -102505,7 +103025,7 @@ function resolveFile(filePath, mergirafBin) {
         return;
     }
     const input = inputResult.value;
-    if (!STRUCTURED_FILE_RE.test(filePath) || !CONFLICT_MARKER_RE.test(input)) {
+    if (!CONFLICT_MARKER_RE.test(input)) {
         runStages(filePath, input, mergirafBin, undefined);
         return;
     }
@@ -102514,7 +103034,13 @@ function resolveFile(filePath, mergirafBin) {
         warning(`failed to make a scratch directory, leaving ${filePath}`);
         return;
     }
-    resolveStructured(dir.value, filePath, input, mergirafBin);
+    if (STRUCTURED_FILE_RE.test(filePath)) {
+        resolveStructured(dir.value, filePath, input, mergirafBin);
+    }
+    else {
+        const sides = readMergeSides(dir.value, filePath, input);
+        runStages(filePath, input, mergirafBin, sides);
+    }
     const removed = removeScratchDir(dir.value);
     if (removed.isErr()) {
         warning(`failed to remove ${dir.value}`);
