@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { err, ok, type Result } from 'neverthrow'
 
+import { mergirafInstallArgs } from '#mergiraf-install'
 import { MERGIRAF_VERSION } from '#mergiraf-version'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -16,8 +17,10 @@ const CACHE_DIR = resolve(
   MERGIRAF_VERSION,
 )
 
+const BIN_DIR = resolve(CACHE_DIR, 'bin')
+
 /** Absolute path to the mergiraf binary downloaded for tests. */
-export const MERGIRAF_BIN_PATH = resolve(CACHE_DIR, 'mergiraf')
+export const MERGIRAF_BIN_PATH = resolve(BIN_DIR, 'mergiraf')
 
 function assetForPlatform(): Result<string, Error> {
   const { platform, arch } = process
@@ -46,16 +49,11 @@ export function ensureMergirafInstalled(): Result<void, Error> {
   if (assetResult.isErr()) {
     return err(assetResult.error)
   }
-  mkdirSync(CACHE_DIR, { recursive: true })
+  mkdirSync(BIN_DIR, { recursive: true })
   const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/${assetResult.value}`
-  execFileSync(
-    'bash',
-    [
-      '-c',
-      `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${CACHE_DIR}"`,
-    ],
-    { stdio: 'inherit' },
-  )
+  execFileSync('bash', mergirafInstallArgs(url, CACHE_DIR, MERGIRAF_VERSION), {
+    stdio: 'inherit',
+  })
   chmodSync(MERGIRAF_BIN_PATH, 0o755)
   return ok(undefined)
 }

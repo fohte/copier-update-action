@@ -7,6 +7,7 @@ import * as core from '@actions/core'
 import { err, ok, type Result, ResultAsync } from 'neverthrow'
 
 import type { Exec } from '#exec'
+import { mergirafInstallArgs } from '#mergiraf-install'
 import { MERGIRAF_VERSION } from '#mergiraf-version'
 
 const ASSET = 'mergiraf_x86_64-unknown-linux-gnu.tar.gz'
@@ -71,7 +72,8 @@ export async function installMergiraf(
     )
   }
 
-  const binDir = join(homedir(), '.local', 'bin')
+  const root = join(homedir(), '.local')
+  const binDir = join(root, 'bin')
   const binPath = join(binDir, 'mergiraf')
   const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/${ASSET}`
   const cacheKey = `mergiraf-${MERGIRAF_VERSION}-${process.platform}-${process.arch}`
@@ -80,10 +82,7 @@ export async function installMergiraf(
 
   const cacheHit = await restoreMergirafCache(binPath, cacheKey)
   if (!cacheHit) {
-    await exec('bash', [
-      '-c',
-      `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${binDir}"`,
-    ])
+    await exec('bash', mergirafInstallArgs(url, root, MERGIRAF_VERSION))
     await saveMergirafCache(binPath, cacheKey)
   }
   await chmod(binPath, 0o755)
