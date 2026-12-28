@@ -72,7 +72,8 @@ export async function installMergiraf(
     )
   }
 
-  const binDir = join(homedir(), '.local', 'bin')
+  const root = join(homedir(), '.local')
+  const binDir = join(root, 'bin')
   const binPath = join(binDir, 'mergiraf')
   const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/${ASSET}`
   const cacheKey = `mergiraf-${MERGIRAF_VERSION}-${process.platform}-${process.arch}`
@@ -81,7 +82,10 @@ export async function installMergiraf(
 
   const cacheHit = await restoreMergirafCache(binPath, cacheKey)
   if (!cacheHit) {
-    await exec('bash', mergirafDownloadArgs(url, binDir))
+    await exec(
+      'bash',
+      mergirafDownloadArgs(url, binDir, root, MERGIRAF_VERSION),
+    )
     await saveMergirafCache(binPath, cacheKey)
   }
   await chmod(binPath, 0o755)
