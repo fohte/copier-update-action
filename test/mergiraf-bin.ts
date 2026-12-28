@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { err, ok, type Result } from 'neverthrow'
 
+import { mergirafDownloadArgs } from '#mergiraf-download'
 import { MERGIRAF_VERSION } from '#mergiraf-version'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -48,14 +49,9 @@ export function ensureMergirafInstalled(): Result<void, Error> {
   }
   mkdirSync(CACHE_DIR, { recursive: true })
   const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/${assetResult.value}`
-  execFileSync(
-    'bash',
-    [
-      '-c',
-      `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${CACHE_DIR}"`,
-    ],
-    { stdio: 'inherit' },
-  )
+  execFileSync('bash', mergirafDownloadArgs(url, CACHE_DIR), {
+    stdio: 'inherit',
+  })
   chmodSync(MERGIRAF_BIN_PATH, 0o755)
   return ok(undefined)
 }

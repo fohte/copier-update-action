@@ -7,6 +7,7 @@ import * as core from '@actions/core'
 import { err, ok, type Result, ResultAsync } from 'neverthrow'
 
 import type { Exec } from '#exec'
+import { mergirafDownloadArgs } from '#mergiraf-download'
 import { MERGIRAF_VERSION } from '#mergiraf-version'
 
 const ASSET = 'mergiraf_x86_64-unknown-linux-gnu.tar.gz'
@@ -80,10 +81,7 @@ export async function installMergiraf(
 
   const cacheHit = await restoreMergirafCache(binPath, cacheKey)
   if (!cacheHit) {
-    await exec('bash', [
-      '-c',
-      `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${binDir}"`,
-    ])
+    await exec('bash', mergirafDownloadArgs(url, binDir))
     await saveMergirafCache(binPath, cacheKey)
   }
   await chmod(binPath, 0o755)

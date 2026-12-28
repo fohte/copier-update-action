@@ -108,14 +108,17 @@ describe('installMergiraf on linux/x64', () => {
     expect(vi.mocked(addPath).mock.calls).toEqual([[binDir]])
   })
 
-  it('fetches the asset via curl piped into tar', () => {
+  it('downloads the asset with retries before extracting it', () => {
     const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/mergiraf_x86_64-unknown-linux-gnu.tar.gz`
     expect(calls).toEqual([
       {
         commandLine: 'bash',
         args: [
           '-c',
-          `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${binDir}"`,
+          'set -euo pipefail; archive=$(mktemp); trap \'rm -f "$archive"\' EXIT; curl -fsSL --retry 5 --retry-all-errors -o "$archive" "$1"; tar -xz -f "$archive" -C "$2"',
+          'mergiraf-download',
+          url,
+          binDir,
         ],
       },
     ])
@@ -185,14 +188,17 @@ describe('installMergiraf when restoreCache fails', () => {
     result = await installMergiraf(fake.exec)
   })
 
-  it('falls back to downloading the binary', () => {
+  it('falls back to a retried download when cache restoration fails', () => {
     const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/mergiraf_x86_64-unknown-linux-gnu.tar.gz`
     expect(calls).toEqual([
       {
         commandLine: 'bash',
         args: [
           '-c',
-          `set -euo pipefail; curl -fsSL "${url}" | tar -xz -C "${binDir}"`,
+          'set -euo pipefail; archive=$(mktemp); trap \'rm -f "$archive"\' EXIT; curl -fsSL --retry 5 --retry-all-errors -o "$archive" "$1"; tar -xz -f "$archive" -C "$2"',
+          'mergiraf-download',
+          url,
+          binDir,
         ],
       },
     ])
