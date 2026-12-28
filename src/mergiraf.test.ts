@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Exec } from '#exec'
 import { installMergiraf } from '#mergiraf'
-import { mergirafDownloadArgs } from '#mergiraf-download'
+import { mergirafInstallArgs } from '#mergiraf-install'
 import { MERGIRAF_VERSION } from '#mergiraf-version'
 
 vi.mock('@actions/core', () => ({
@@ -69,9 +69,11 @@ interface DownloadScriptScenario {
 
 interface DownloadScriptResult {
   status: number | null
+  stdout: string
   curlArgs: string[] | null
   tarArgs: string[] | null
   cargoArgs: string[] | null
+  cargoToolchain: string | null
   archiveRemoved: boolean | null
   binaryContent: string | null
 }
@@ -100,6 +102,7 @@ const runDownloadScript = async (
   const curlLog = join(logDir, 'curl-args')
   const tarLog = join(logDir, 'tar-args')
   const cargoLog = join(logDir, 'cargo-args')
+  const cargoToolchainLog = join(logDir, 'cargo-toolchain')
 
   await Promise.all([
     mkdir(fakeBinDir, { recursive: true }),
@@ -150,6 +153,7 @@ printf 'archive binary' > "$destination/mergiraf"
       join(fakeBinDir, 'cargo'),
       `#!/bin/sh
 printf '%s\\n' "$@" > "$CARGO_LOG"
+printf '%s' "$RUSTUP_TOOLCHAIN" > "$CARGO_TOOLCHAIN_LOG"
 if [ "$CARGO_FAILS" = "1" ]; then
   exit 101
 fi
@@ -169,9 +173,8 @@ printf 'cargo binary' > "$root/bin/mergiraf"
 
   const result = spawnSync(
     'bash',
-    mergirafDownloadArgs(
+    mergirafInstallArgs(
       'https://downloads.example.invalid/archive.tar.gz',
-      destination,
       root,
       'v1.2.3',
     ),
@@ -185,6 +188,7 @@ printf 'cargo binary' > "$root/bin/mergiraf"
         TAR_LOG: tarLog,
         TAR_FAILS: scenario.tarFails ? '1' : '0',
         CARGO_LOG: cargoLog,
+        CARGO_TOOLCHAIN_LOG: cargoToolchainLog,
         CARGO_FAILS: scenario.cargoFails ? '1' : '0',
       },
     },
@@ -205,9 +209,13 @@ printf 'cargo binary' > "$root/bin/mergiraf"
 
   return {
     status: result.status,
+    stdout: result.stdout.trimEnd(),
     curlArgs: normalizeArgs(curlArgs),
     tarArgs: normalizeArgs(readArgs(tarLog)),
     cargoArgs: normalizeArgs(readArgs(cargoLog)),
+    cargoToolchain: existsSync(cargoToolchainLog)
+      ? readFileSync(cargoToolchainLog, 'utf8')
+      : null,
     archiveRemoved: archivePath === undefined ? null : !existsSync(archivePath),
     binaryContent: existsSync(binaryPath)
       ? readFileSync(binaryPath, 'utf8')
@@ -265,28 +273,13 @@ describe('installMergiraf on linux/x64', () => {
     expect(vi.mocked(addPath).mock.calls).toEqual([[binDir]])
   })
 
-  it('passes the download and cargo fallback arguments', () => {
+  it('passes the mergiraf installation arguments', () => {
     const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/mergiraf_x86_64-unknown-linux-gnu.tar.gz`
     const root = join(fakeHome, '.local')
     expect(calls).toEqual([
       {
         commandLine: 'bash',
-        args: [
-          '-c',
-          `set -euo pipefail
-archive=$(mktemp)
-trap 'rm -f "$archive"' EXIT
-if curl -fsSL --retry 2 --retry-all-errors --connect-timeout 10 --max-time 60 -o "$archive" "$1" && tar -xz -f "$archive" -C "$2"; then
-  :
-else
-  cargo install --locked --force --root "$3" "mergiraf@\${4#v}"
-fi`,
-          'mergiraf-download',
-          url,
-          binDir,
-          root,
-          MERGIRAF_VERSION,
-        ],
+        args: mergirafInstallArgs(url, root, MERGIRAF_VERSION),
       },
     ])
   })
@@ -355,28 +348,13 @@ describe('installMergiraf when restoreCache fails', () => {
     result = await installMergiraf(fake.exec)
   })
 
-  it('passes cargo fallback arguments when cache restoration fails', () => {
+  it('passes installation arguments when cache restoration fails', () => {
     const url = `https://codeberg.org/mergiraf/mergiraf/releases/download/${MERGIRAF_VERSION}/mergiraf_x86_64-unknown-linux-gnu.tar.gz`
     const root = join(fakeHome, '.local')
     expect(calls).toEqual([
       {
         commandLine: 'bash',
-        args: [
-          '-c',
-          `set -euo pipefail
-archive=$(mktemp)
-trap 'rm -f "$archive"' EXIT
-if curl -fsSL --retry 2 --retry-all-errors --connect-timeout 10 --max-time 60 -o "$archive" "$1" && tar -xz -f "$archive" -C "$2"; then
-  :
-else
-  cargo install --locked --force --root "$3" "mergiraf@\${4#v}"
-fi`,
-          'mergiraf-download',
-          url,
-          binDir,
-          root,
-          MERGIRAF_VERSION,
-        ],
+        args: mergirafInstallArgs(url, root, MERGIRAF_VERSION),
       },
     ])
   })
@@ -447,7 +425,7 @@ describe('installMergiraf on an unsupported platform', () => {
   })
 })
 
-describe('mergiraf download script', () => {
+describe('mergiraf installation script', () => {
   it('uses the downloaded archive without invoking cargo when extraction succeeds', async () => {
     expect(
       await runDownloadScript({
@@ -458,6 +436,7 @@ describe('mergiraf download script', () => {
       }),
     ).toEqual({
       status: 0,
+      stdout: '',
       curlArgs: [
         '-fsSL',
         '--retry',
@@ -473,6 +452,7 @@ describe('mergiraf download script', () => {
       ],
       tarArgs: ['-xz', '-f', '<archive>', '-C', '<destination>'],
       cargoArgs: null,
+      cargoToolchain: null,
       archiveRemoved: true,
       binaryContent: 'archive binary',
     })
@@ -492,17 +472,13 @@ describe('mergiraf download script', () => {
         tarFails: true,
         cargoFails: false,
       }),
-      runDownloadScript({
-        name: 'cargo-install-fails',
-        curlFails: true,
-        tarFails: false,
-        cargoFails: true,
-      }),
     ])
 
     expect(results).toEqual([
       {
         status: 0,
+        stdout:
+          '::warning::mergiraf: release archive download or extraction failed; falling back to cargo install',
         curlArgs: [
           '-fsSL',
           '--retry',
@@ -525,11 +501,14 @@ describe('mergiraf download script', () => {
           '<root>',
           'mergiraf@1.2.3',
         ],
+        cargoToolchain: 'stable',
         archiveRemoved: true,
         binaryContent: 'cargo binary',
       },
       {
         status: 0,
+        stdout:
+          '::warning::mergiraf: release archive download or extraction failed; falling back to cargo install',
         curlArgs: [
           '-fsSL',
           '--retry',
@@ -552,36 +531,50 @@ describe('mergiraf download script', () => {
           '<root>',
           'mergiraf@1.2.3',
         ],
+        cargoToolchain: 'stable',
         archiveRemoved: true,
         binaryContent: 'cargo binary',
       },
-      {
-        status: 101,
-        curlArgs: [
-          '-fsSL',
-          '--retry',
-          '2',
-          '--retry-all-errors',
-          '--connect-timeout',
-          '10',
-          '--max-time',
-          '60',
-          '-o',
-          '<archive>',
-          'https://downloads.example.invalid/archive.tar.gz',
-        ],
-        tarArgs: null,
-        cargoArgs: [
-          'install',
-          '--locked',
-          '--force',
-          '--root',
-          '<root>',
-          'mergiraf@1.2.3',
-        ],
-        archiveRemoved: true,
-        binaryContent: null,
-      },
     ])
+  })
+
+  it('propagates cargo install failures', async () => {
+    expect(
+      await runDownloadScript({
+        name: 'cargo-install-fails',
+        curlFails: true,
+        tarFails: false,
+        cargoFails: true,
+      }),
+    ).toEqual({
+      status: 101,
+      stdout:
+        '::warning::mergiraf: release archive download or extraction failed; falling back to cargo install',
+      curlArgs: [
+        '-fsSL',
+        '--retry',
+        '2',
+        '--retry-all-errors',
+        '--connect-timeout',
+        '10',
+        '--max-time',
+        '60',
+        '-o',
+        '<archive>',
+        'https://downloads.example.invalid/archive.tar.gz',
+      ],
+      tarArgs: null,
+      cargoArgs: [
+        'install',
+        '--locked',
+        '--force',
+        '--root',
+        '<root>',
+        'mergiraf@1.2.3',
+      ],
+      cargoToolchain: 'stable',
+      archiveRemoved: true,
+      binaryContent: null,
+    })
   })
 })
