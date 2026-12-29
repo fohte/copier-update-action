@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/fohte/copier-update-action/compare/v0.1.8...v0.1.9) (2026-12-29)
+
+
+### Bug Fixes
+
+* **mergiraf:** use crates.io when downloads fail ([#117](https://github.com/fohte/copier-update-action/issues/117)) ([89596cb](https://github.com/fohte/copier-update-action/commit/89596cbf0c78016db9833c3d0a5d6d7683dccf6c))
+
 ## [0.1.8](https://github.com/fohte/copier-update-action/compare/v0.1.7...v0.1.8) (2026-12-25)
 
 
